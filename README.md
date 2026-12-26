@@ -1,4 +1,4 @@
-# VMC Smart 3.0.0
+# VMC Smart 3.0.1
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -28,3 +28,7 @@ Verifica sul posto che il livello si possa impostare prima dell'accensione, che 
 Controllo ogni 20 secondi. Il sensore Stato riporta errori o conferme software. Modalità native diverse da ON/OFF sospendono i comandi inclusa la richiesta di spegnimento. Dopo tre tentativi senza conferma verifica localmente e torna in Monitor prima di riprovare. Un guasto può lasciare attiva una sola unità. Nessun interblocco fisico o controllo di pressione. Usa i comandi locali per arresti urgenti. Le stime non attestano portata, bilanciamento o conformità dell'impianto. Non usare come unico controllo di sicurezza.
 
 Test della logica con `python test_engine.py`. Verificare sempre la compatibilità dei dispositivi sul posto.
+
+### Stato motore dalla versione 3.0.1
+
+OFF sul selettore indica arresto anche se la ventola logica rimane accesa e conserva il livello. La stima di marcia richiede ON sul selettore e fan acceso. Negli altri casi lo stato è indeterminato. Le ore e l'energia precedenti restano nello storico. I totali giornalieri ripartono a mezzanotte.

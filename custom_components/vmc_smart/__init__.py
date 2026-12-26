@@ -77,6 +77,15 @@ class Hub:
             12,
         )
 
+    def motor(self, j):
+        """Estimate operation from the mode, not the retained power flag."""
+        preset = self.read(f"preset{j}")
+        if preset == "OFF":
+            return "off"
+        if preset == "ON" and self.read(f"fan{j}") == "on":
+            return "on"
+        return None
+
     async def control(self, target):
         if target is None:
             return "Monitor"
@@ -91,7 +100,7 @@ class Hub:
             return "Sospesa • dispositivo assente"
         mode = "ON" if target[0] else "OFF"
         mismatch = any(
-            self.read(f"fan{j}") != mode.lower()
+            self.motor(j) != mode.lower()
             or status[j] != mode
             or (target[j] and parse_number(self.read(f"speed{j}")) != target[j])
             for j in (0, 1)
@@ -114,7 +123,7 @@ class Hub:
             *(
                 self.send(f"preset{j}", mode)
                 for j in (0, 1)
-                if status[j] != mode or self.read(f"fan{j}") != mode.lower()
+                if status[j] != mode
             ),
             return_exceptions=True,
         )
@@ -136,7 +145,7 @@ class Hub:
             v[f"t{j}"], v[f"h{j}"] = t, h
             v[f"a{j}"], v[f"d{j}"] = climate(t, h)
             n = parse_number(self.read(f"speed{j}"))
-            state = self.read(f"fan{j}")
+            state = self.motor(j)
             v[f"q{j}"] = (
                 0
                 if state == "off"
@@ -173,6 +182,7 @@ class Hub:
         q = v["q1"]
         v["changes"] = round(q / p["volume"], 2) if q is not None else None
         v["power"] = (
+            0.0 if q == 0 else
             round(0.34 * q * max(0, i - o), 1) if valid and q is not None else None
         )
         if p.get("date") != now.date().isoformat():
@@ -185,7 +195,7 @@ class Hub:
             for j, s in enumerate(states):
                 if s == "on":
                     p[f"hours{j}"] += hours
-        self.last = (stamp, v["power"], [self.read(f"fan{j}") for j in (0, 1)])
+        self.last = (stamp, v["power"], [self.motor(j) for j in (0, 1)])
         for k in ("energy", "hours0", "hours1"):
             v[k] = round(p[k], 4)
         v["calibration"] = sum(p[k] > 0 for k in NUM if k.startswith("q"))

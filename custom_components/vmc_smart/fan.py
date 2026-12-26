@@ -13,7 +13,7 @@ class Paired(Base, FanEntity):
 
     @property
     def is_on(self):
-        states = [self.hub.read(f"fan{j}") for j in (0, 1)]
+        states = [self.hub.motor(j) for j in (0, 1)]
         if "on" in states:
             return True
         if states == ["off", "off"]:
