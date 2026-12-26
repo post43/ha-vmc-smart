@@ -33,3 +33,16 @@ p.update(mode="Spenta")
 assert plan() == (0, 0)
 assert e["climate"](20, 0) == (None, None)
 assert abs(e["climate"](20, 50)[0] - 8.64) < 0.05
+
+# Single extract schedule, thresholds and pause
+one = {k: v[4] for k, v in e["EX_NUM"].items()}
+at = datetime(2026, 1, 1, 2)
+one.update(
+    mode="ACH", volume=40, flow=400, ach=4.2, start="22:00:00", end="06:00:00", boost=0
+)
+assert e["extract_plan"](one, at) == (5,)
+one.update(mode="Automatica", weekday2=False)
+assert e["extract_plan"](one, at) == (1,)
+assert e["demand_step"](one, {"t0": 26, "h0": 61}, 0) == 4
+one.update(mode="Intermittente", cycle_start=at.timestamp() - 720)
+assert e["extract_plan"](one, at) == (0,)

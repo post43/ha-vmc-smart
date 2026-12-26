@@ -8,7 +8,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt
 
-from .engine import NUM, climate, curve, extract_plan, plan
+from .engine import EX_NUM, NUM, climate, curve, demand_step, extract_plan, plan
 from .engine import number as parse_number
 
 PLATFORMS = ["sensor", "number", "select", "switch", "time", "fan"]
@@ -41,7 +41,18 @@ class Hub:
             start="08:00:00",
             end="18:00:00",
         )
-        self.p.update(await self.store.async_load() or {})
+        saved = await self.store.async_load() or {}
+        self.p.update(saved)
+        if self.single:
+            if not saved.get("extract_v2"):
+                self.p.update(volume=0, flow=0, extract_v2=True)
+            for k, spec in EX_NUM.items():
+                self.p.setdefault(k, spec[4])
+            for i in range(7):
+                self.p.setdefault(f"weekday{i}", True)
+            self.p.setdefault("cycle_start", dt.now().timestamp())
+            self.extra = 0
+            self.waiting = None
         await self.tick()
 
     def read(self, key):
@@ -52,6 +63,11 @@ class Hub:
         async with self.lock:
             if self.closed:
                 return
+            if self.single and key == "mode":
+                self.extra = 0
+                self.waiting = None
+                if val == "Intermittente":
+                    self.p["cycle_start"] = dt.now().timestamp()
             self.p[key] = val
             if key == "mode" and val in ("Spenta", "Monitor"):
                 self.p["boost"] = 0
@@ -242,6 +258,29 @@ class ExtractHub(Hub):
         v["t0"] = parse_number(self.read("t0"))
         v["h0"] = parse_number(self.read("h0"))
         v["a0"], v["d0"] = climate(v["t0"], v["h0"])
+        level = v["level0"]
+        q = curve(p, 0)[level] if level is not None and p["flow"] else None
+        v["q0"] = round(q, 2) if q is not None else None
+        v["changes"] = (
+            round(q / p["volume"], 2) if q is not None and p["volume"] else None
+        )
+        goal = demand_step(p, v, self.extra)
+        if goal == self.extra:
+            self.waiting = None
+        elif not self.waiting or self.waiting[0] != goal:
+            self.waiting = (goal, stamp)
+        elif stamp - self.waiting[1] >= (120 if goal > self.extra else 300):
+            self.extra = goal
+            self.waiting = None
+        v["climate"] = (
+            "Sensori incompleti"
+            if v["a0"] is None
+            else "In attesa"
+            if self.waiting
+            else "Intensiva"
+            if self.extra
+            else "Ordinaria"
+        )
         if p.get("date") != now.date().isoformat():
             p.update(date=now.date().isoformat(), hours0=0)
             self.last = None
@@ -253,13 +292,15 @@ class ExtractHub(Hub):
         v["hours0"] = round(p["hours0"], 4)
         self.store.async_delay_save(lambda: dict(p), 60)
         try:
-            target = extract_plan(p, now)
+            target = extract_plan(p, now, self.extra)
             if target != getattr(self, "target", None):
                 self.misses = 0
             self.target = target
             v["status"] = await self.control(target)
             if state is None and target is None:
                 v["status"] = "Monitor • stato incerto"
+        except ValueError as exc:
+            v["status"] = str(exc)
         except Exception:
             LOGGER.exception("Extract command failed")
             v["status"] = "Errore • verifica locale"

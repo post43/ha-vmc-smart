@@ -18,7 +18,29 @@ for j, label in enumerate(["Estrazione", "Immissione"]):
     for i in range(1, 11):
         NUM[f"q{j}_{i}"] = (f"{label} taratura {i}", 0, 5000, 0.1, 0, "m³/h")
 MODES = ["Monitor", "Manuale", "Automatica", "Base", "ACH", "Spenta"]
-EXTRACT_MODES = ["Monitor", "Manuale", "Orario", "Base", "Spenta"]
+EXTRACT_MODES = [
+    "Monitor",
+    "Manuale",
+    "Automatica",
+    "Umidità",
+    "Temperatura",
+    "Orario",
+    "Base",
+    "ACH",
+    "Intermittente",
+    "Spenta",
+]
+DAYS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"]
+EX_NUM = {
+    k: v for k, v in NUM.items() if k not in ("trim",) and not k.startswith("q1_")
+}
+EX_NUM.update(
+    volume=("Volume", 0, 5000, 0.1, 0, "m³"),
+    flow=("Portata nominale", 0, 5000, 1, 0, "m³/h"),
+    run=("Minuti accesa", 1, 720, 1, 10, "min"),
+    pause=("Minuti pausa", 1, 720, 1, 20, "min"),
+)
+
 SEASONS = ["Calendario", "Estate", "Inverno"]
 
 
@@ -80,7 +102,29 @@ def plan(p, now, demand):
     return int(n), int(max(1, min(10, n + p["trim"])))
 
 
-def extract_plan(p, now):
+def demand_step(p, values, prior):
+    mode = p["mode"]
+    if mode not in ("Automatica", "Umidità", "Temperatura"):
+        return 0
+    intensity = 0
+    for kind, key, goal, width in (
+        ("Umidità", "h0", "rh", 3),
+        ("Temperatura", "t0", "temp", 1),
+    ):
+        if mode not in ("Automatica", kind):
+            continue
+        val = values.get(key)
+        if val is None or not ((0 < val <= 100) if key == "h0" else (-50 < val < 60)):
+            continue
+        diff = val - p[goal]
+        if diff >= width:
+            intensity = max(intensity, min(10, 2 * int(diff / width)))
+        elif diff > 0 and prior:
+            intensity = max(intensity, 2)
+    return intensity
+
+
+def extract_plan(p, now, extra=0):
     mode = p["mode"]
     if mode == "Monitor":
         return None
@@ -94,4 +138,26 @@ def extract_plan(p, now):
         return (int(p["manual"]),)
     a, b, t = p["start"], p["end"], now.strftime("%H:%M:%S")
     active = a <= t < b if a < b else t >= a or t < b
-    return (int(p["day"] if mode == "Orario" and active else p["low"]),)
+    day = (now.weekday() - int(a > b and t < b)) % 7
+    active = active and p.get(f"weekday{day}", True)
+    base = int(p["day"] if active else p["low"])
+    if mode == "ACH":
+        if not p["volume"] or not p["flow"]:
+            raise ValueError("Impostare volume e portata")
+        points = curve(p, 0)
+        if points != sorted(points):
+            raise ValueError("Curva non crescente")
+        for idx in range(1, 11):
+            if points[idx] + 1e-8 >= p["volume"] * p["ach"]:
+                return (idx,)
+        raise ValueError("Obiettivo ACH fuori scala")
+    if mode == "Intermittente":
+        elapsed = max(0, now.timestamp() - p["cycle_start"])
+        return (
+            int(p["day"])
+            if elapsed % (60 * (p["run"] + p["pause"])) < 60 * p["run"]
+            else 0,
+        )
+    if mode in ("Automatica", "Umidità", "Temperatura"):
+        return (int(min(p["high"], base + extra)),)
+    return (base if mode == "Orario" else int(p["low"]),)

@@ -1,4 +1,4 @@
-# VMC Smart 3.1.0
+# VMC Smart 3.2.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -41,3 +41,12 @@ La [scheda VMC Smart](https://github.com/post43/vmc-smart-card) legge fan_level 
 Aggiungi una nuova voce VMC Smart da Dispositivi e servizi. Scegli Solo estrazione e assegna un nome univoco. Seleziona ventola, regolatore numerico con livelli 1–10, selettore ON/OFF, temperatura in °C e umidità relativa in %. Il doppio flusso esistente conserva le proprie impostazioni. Non riutilizzare gli attuatori di altre zone.
 
 La nuova zona parte in Monitor. Verifica fisicamente che OFF arresti la ventola e ON mantenga il livello scelto. Manuale usa il valore impostato. Base usa il livello base. Orario applica il livello in fascia tra inizio incluso e fine esclusa, e Base fuori fascia. Orari uguali coprono la giornata. Boost richiede il livello 10 per 15 minuti nei programmi attivi. Spenta richiede OFF. Monitor non modifica lo stato fisico. La ventola virtuale accesa richiama Manuale. Nessuna stima di ACH, portata o dispersione per la sola estrazione. Controlla l'effetto sulle pressioni e il percorso di reintegro aria prima di usare le zone insieme.
+
+## 3.2.0 · Regolazione della sola estrazione
+
+Le zone esistenti conservano il programma. In Monitor configurare volume complessivo e portata nominale totale nel dispositivo. I valori iniziali pari a zero disabilitano le stime. Se l'estrattore serve più locali la stima aggregata non misura la ripartizione tra le bocchette e non quantifica l'aria esterna. Il ramo singolo usa esclusivamente la sonda locale.
+
+- ACH richiede entrambi i dati e seleziona il primo livello sufficiente. A parametri mancanti o fuori scala sospende i nuovi comandi mantenendo lo stato fisico. Taratura a zero significa stima lineare.
+- Orario e programmi climatici usano la fascia nei giorni attivi. Fuori fascia o nei giorni esclusi vale Base. Per fasce notturne conta il giorno di inizio. Le richieste climatiche valgono anche fuori fascia.
+- Automatica usa la maggiore richiesta fra temperatura e umidità relativa. Temperatura e Umidità regolano un solo parametro. Ogni grado o tre punti percentuali di eccesso richiedono due livelli aggiuntivi, entro il massimo automatico. Aumento dopo due minuti stabili, riduzione dopo cinque. Se manca un dato resta l'altro criterio valido o il livello orario dopo il ritardo. Nessun confronto con l'aria di reintegro. Verificare che aumentare l'estrazione sia opportuno.
+- Intermittente ripete fase accesa al livello in fascia e fase OFF, indipendentemente da giorni e orari. Parte dalla fase accesa e conserva il riferimento al riavvio. Boost ha precedenza nei programmi attivi. Non usare le pause se è richiesta ventilazione continua.

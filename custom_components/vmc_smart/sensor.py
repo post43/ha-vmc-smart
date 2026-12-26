@@ -43,7 +43,20 @@ class Reading(Base, SensorEntity):
 
 async def async_setup_entry(hass, entry, async_add_entities):
     if entry.runtime_data.single:
-        names = {k: S[k] for k in ("status", "t0", "h0", "a0", "d0", "hours0")}
+        names = {
+            k: S[k]
+            for k in (
+                "status",
+                "t0",
+                "h0",
+                "a0",
+                "d0",
+                "hours0",
+                "q0",
+                "changes",
+                "climate",
+            )
+        }
         names["level0"] = ("Livello estrazione", None)
         async_add_entities(Reading(entry.runtime_data, k, *v) for k, v in names.items())
         return
