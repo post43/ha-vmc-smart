@@ -1,5 +1,6 @@
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .engine import NUM
@@ -84,4 +85,77 @@ class Flow(config_entries.ConfigFlow, domain="vmc_smart"):
                 vol.Schema(schema), user_input or {}
             ),
             errors=error,
+        )
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return SmartOptions()
+
+
+class SmartOptions(config_entries.OptionsFlow):
+    async def async_step_init(self, user_input=None):
+        opts = self.config_entry.options
+        error = {}
+        if user_input is not None:
+            dest = user_input.get("phone", "none").strip().removeprefix("notify.")
+            if dest == "none" or (
+                dest.startswith("mobile_app_")
+                and self.hass.services.has_service("notify", dest)
+            ):
+                user_input["phone"] = dest
+                return self.async_create_entry(title="", data=user_input)
+            error["base"] = "phone"
+
+        schema = {}
+        fields = [
+            ("climates", "climate", True),
+            ("occupancy", "binary_sensor", True),
+            ("carbon", "sensor", False),
+            ("meters", "sensor", True),
+        ]
+        if self.config_entry.data.get("extract_only"):
+            fields.append(("inlet", "sensor", False))
+        for key, domain, multi in fields:
+            schema[vol.Optional(key)] = selector.EntitySelector(
+                selector.EntitySelectorConfig(domain=domain, multiple=multi)
+            )
+        for key, lo, hi, default in (
+            ("hold", 1, 180, 10),
+            ("threshold", 500, 5000, 1000),
+            ("clean_hours", 0, 50000, 0),
+            ("filter_hours", 0, 50000, 0),
+        ):
+            schema[vol.Required(key, default=opts.get(key, default))] = (
+                selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=lo, max=hi, step=1, mode=selector.NumberSelectorMode.BOX
+                    )
+                )
+            )
+        for key, default in (("local", True), ("economy", False)):
+            schema[vol.Required(key, default=opts.get(key, default))] = bool
+        phones = sorted(
+            k
+            for k in getattr(self.hass.services, "async_services", dict)().get(
+                "notify", {}
+            )
+            if k.startswith("mobile_app_")
+        )
+        current = opts.get("phone", "none")
+        if current != "none" and current not in phones:
+            phones.append(current)
+        schema[vol.Required("phone", default=current)] = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=["none"] + phones,
+                custom_value=True,
+                mode=selector.SelectSelectorMode.DROPDOWN,
+            )
+        )
+        return self.async_show_form(
+            step_id="init",
+            errors=error,
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(schema), user_input or dict(opts)
+            ),
         )

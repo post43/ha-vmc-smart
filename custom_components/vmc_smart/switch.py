@@ -33,18 +33,12 @@ class Toggle(Base, SwitchEntity):
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    if entry.runtime_data.single:
-        async_add_entities(
-            [Toggle(entry.runtime_data, "boost", "Boost 15 min")]
-            + [
-                Toggle(entry.runtime_data, f"weekday{i}", day)
-                for i, day in enumerate(DAYS)
-            ]
-        )
-        return
-    async_add_entities(
-        [
-            Toggle(entry.runtime_data, "boost", "Boost 15 min"),
-            Toggle(entry.runtime_data, "cool", "Free cooling"),
-        ]
-    )
+    hub = entry.runtime_data
+    items = [
+        Toggle(hub, "boost", "Boost 15 min"),
+        Toggle(hub, "custom_week", "Orari distinti"),
+    ]
+    if not hub.single:
+        items.append(Toggle(hub, "cool", "Free cooling"))
+    items.extend(Toggle(hub, f"weekday{i}", day) for i, day in enumerate(DAYS))
+    async_add_entities(items)

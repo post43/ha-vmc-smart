@@ -4,14 +4,19 @@ import asyncio
 import logging
 from datetime import timedelta
 
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.core import callback
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_interval,
+)
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt
 
 from .engine import EX_NUM, NUM, climate, curve, demand_step, extract_plan, plan
 from .engine import number as parse_number
+from .smart import Supervisor, automatic
 
-PLATFORMS = ["sensor", "number", "select", "switch", "time", "fan"]
+PLATFORMS = ["button", "sensor", "number", "select", "switch", "time", "fan"]
 LOGGER = logging.getLogger(__name__)
 
 
@@ -28,6 +33,7 @@ class Hub:
         self.demand = False
         self.last = None
         self.values = {}
+        self.smart = Supervisor(self)
         self.closed = False
         self.misses = 0
 
@@ -43,13 +49,16 @@ class Hub:
         )
         saved = await self.store.async_load() or {}
         self.p.update(saved)
+        for i in range(7):
+            self.p.setdefault(f"weekday{i}", True)
+            self.p.setdefault(f"start{i}", self.p["start"])
+            self.p.setdefault(f"end{i}", self.p["end"])
+        self.p.setdefault("custom_week", False)
         if self.single:
             if not saved.get("extract_v2"):
                 self.p.update(volume=0, flow=0, extract_v2=True)
             for k, spec in EX_NUM.items():
                 self.p.setdefault(k, spec[4])
-            for i in range(7):
-                self.p.setdefault(f"weekday{i}", True)
             self.p.setdefault("cycle_start", dt.now().timestamp())
             self.extra = 0
             self.waiting = None
@@ -68,6 +77,11 @@ class Hub:
                 self.waiting = None
                 if val == "Intermittente":
                     self.p["cycle_start"] = dt.now().timestamp()
+            if key == "custom_week" and val and not self.p.get("week_initialized"):
+                for i in range(7):
+                    for keytime in ("start", "end"):
+                        self.p[f"{keytime}{i}"] = self.p[keytime]
+                self.p["week_initialized"] = True
             self.p[key] = val
             if key == "mode" and val in ("Spenta", "Monitor"):
                 self.p["boost"] = 0
@@ -223,9 +237,19 @@ class Hub:
         for k in ("energy", "hours0", "hours1"):
             v[k] = round(p[k], 4)
         v["calibration"] = sum(p[k] > 0 for k in NUM if k.startswith("q"))
-        self.store.async_delay_save(lambda: dict(p), 60)
+        self.smart.sample(now)
         try:
             target = plan(p, now, self.demand)
+            target, v["reason"] = automatic(
+                p,
+                now,
+                target,
+                self.smart.occupied,
+                self.smart.co2,
+                self.smart.active,
+                self.entry.options,
+                self.single,
+            )
             if target != getattr(self, "target", None):
                 self.misses = 0
             self.target = target
@@ -235,6 +259,8 @@ class Hub:
         except Exception:
             LOGGER.exception("VMC Smart command failed")
             v["status"] = "Errore • verifica locale"
+        await self.smart.finish(now)
+        self.store.async_delay_save(lambda: dict(p), 10)
         for entity in tuple(self.entities):
             entity.async_write_ha_state()
 
@@ -290,9 +316,19 @@ class ExtractHub(Hub):
                 p["hours0"] += (stamp - previous) / 3600
         self.last = (stamp, state == "on")
         v["hours0"] = round(p["hours0"], 4)
-        self.store.async_delay_save(lambda: dict(p), 60)
+        self.smart.sample(now)
         try:
             target = extract_plan(p, now, self.extra)
+            target, v["reason"] = automatic(
+                p,
+                now,
+                target,
+                self.smart.occupied,
+                self.smart.co2,
+                self.smart.active,
+                self.entry.options,
+                self.single,
+            )
             if target != getattr(self, "target", None):
                 self.misses = 0
             self.target = target
@@ -304,6 +340,8 @@ class ExtractHub(Hub):
         except Exception:
             LOGGER.exception("Extract command failed")
             v["status"] = "Errore • verifica locale"
+        await self.smart.finish(now)
+        self.store.async_delay_save(lambda: dict(p), 10)
         for entity in tuple(self.entities):
             entity.async_write_ha_state()
 
@@ -312,6 +350,32 @@ async def async_setup_entry(hass, entry):
     hub = (ExtractHub if entry.data.get("extract_only") else Hub)(hass, entry)
     entry.runtime_data = hub
     await hub.load()
+
+    @callback
+    def movement(event):
+        state = event.data.get("new_state")
+        if state and state.state == "on":
+            hub.smart.until = dt.now().timestamp() + 60 * entry.options.get("hold", 10)
+
+    unsubscribe = None
+
+    @callback
+    def watch():
+        nonlocal unsubscribe
+        if unsubscribe:
+            unsubscribe()
+        sensors = entry.options.get("occupancy") or []
+        unsubscribe = (
+            async_track_state_change_event(hass, sensors, movement) if sensors else None
+        )
+
+    async def options_changed(hass, entry):
+        watch()
+        await hub.tick()
+
+    watch()
+    entry.async_on_unload(lambda: unsubscribe() if unsubscribe else None)
+    entry.async_on_unload(entry.add_update_listener(options_changed))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(
         async_track_time_interval(hass, hub.tick, timedelta(seconds=20))

@@ -2,6 +2,7 @@ import datetime
 
 from homeassistant.components.time import TimeEntity
 
+from .engine import DAYS
 from .entity import Base
 
 
@@ -20,4 +21,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
             Schedule(entry.runtime_data, "start", "Inizio fascia"),
             Schedule(entry.runtime_data, "end", "Fine fascia"),
         ]
+    )
+    async_add_entities(
+        Schedule(entry.runtime_data, f"{key}{i}", f"{label} {day}")
+        for i, day in enumerate(DAYS)
+        for key, label in (("start", "Inizio"), ("end", "Fine"))
     )

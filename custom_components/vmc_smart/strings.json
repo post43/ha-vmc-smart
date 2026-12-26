@@ -47,5 +47,30 @@
       "used": "Actuator already assigned.",
       "unsupported": "Check levels 1–10 and ON/OFF options."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sensors, energy and alerts",
+        "description": "Optional inputs for this zone. Avoid overlapping meters. CO₂ and occupancy control Automatic only.",
+        "data": {
+          "climates": "Climate devices",
+          "occupancy": "Occupancy or motion sensors",
+          "carbon": "Carbon dioxide (ppm)",
+          "meters": "Distinct power meters (W or kW)",
+          "inlet": "Make-up air temperature (°C)",
+          "hold": "Occupancy hold (min)",
+          "threshold": "CO₂ threshold (ppm)",
+          "clean_hours": "Cleaning interval (run hours, 0 disables)",
+          "filter_hours": "Filter interval (run hours, 0 disables)",
+          "local": "Persistent notifications",
+          "economy": "Limit climatic demand during active HVAC",
+          "phone": "Mobile notifications (none disables)"
+        }
+      }
+    },
+    "error": {
+      "phone": "Select an available mobile_app service or none."
+    }
   }
 }

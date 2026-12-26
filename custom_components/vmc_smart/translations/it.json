@@ -47,5 +47,30 @@
       "used": "Attuatore già associato.",
       "unsupported": "Controlla livelli 1–10 e modalità ON/OFF."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sensori, energia e avvisi",
+        "description": "Collegamenti facoltativi per questa zona. Evita misuratori sovrapposti. La CO₂ e la presenza modificano solo Automatica.",
+        "data": {
+          "climates": "Climatizzatori da osservare",
+          "occupancy": "Sensori di presenza o movimento",
+          "carbon": "Sensore CO₂ (ppm)",
+          "meters": "Misuratori di potenza distinti (W o kW)",
+          "inlet": "Temperatura del reintegro (°C)",
+          "hold": "Permanenza dopo il movimento (min)",
+          "threshold": "Soglia CO₂ (ppm)",
+          "clean_hours": "Pulizia ogni N ore di marcia (0 disattiva)",
+          "filter_hours": "Filtro ogni N ore di marcia (0 disattiva)",
+          "local": "Avvisi persistenti in Home Assistant",
+          "economy": "Limita intensificazione climatica con split attivo",
+          "phone": "Smartphone per avvisi (none disattiva)"
+        }
+      }
+    },
+    "error": {
+      "phone": "Seleziona un servizio mobile_app disponibile oppure none."
+    }
   }
 }

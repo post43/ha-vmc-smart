@@ -90,8 +90,7 @@ def plan(p, now, demand):
         return tuple(levels)
     n = p["manual"]
     if mode in ("Base", "Automatica"):
-        a, b, t = p["start"], p["end"], now.strftime("%H:%M:%S")
-        active = a <= t < b if a < b else t >= a or t < b
+        active = weekly(p, now)
         n = p["low"]
         if mode == "Automatica":
             if p["high"] < n:
@@ -136,10 +135,7 @@ def extract_plan(p, now, extra=0):
         return (10,)
     if mode == "Manuale":
         return (int(p["manual"]),)
-    a, b, t = p["start"], p["end"], now.strftime("%H:%M:%S")
-    active = a <= t < b if a < b else t >= a or t < b
-    day = (now.weekday() - int(a > b and t < b)) % 7
-    active = active and p.get(f"weekday{day}", True)
+    active = weekly(p, now)
     base = int(p["day"] if active else p["low"])
     if mode == "ACH":
         if not p["volume"] or not p["flow"]:
@@ -161,3 +157,18 @@ def extract_plan(p, now, extra=0):
     if mode in ("Automatica", "Umidità", "Temperatura"):
         return (int(min(p["high"], base + extra)),)
     return (base if mode == "Orario" else int(p["low"]),)
+
+
+def weekly(p, now):
+    t = now.strftime("%H:%M:%S")
+    for back in (0, 1):
+        day = (now.weekday() - back) % 7
+        if not p.get(f"weekday{day}", True):
+            continue
+        suffix = str(day) if p.get("custom_week") else ""
+        a, b = p["start" + suffix], p["end" + suffix]
+        if back == 0 and (a == b or (a < b and a <= t < b) or (a > b and t >= a)):
+            return True
+        if back == 1 and a > b and t < b:
+            return True
+    return False

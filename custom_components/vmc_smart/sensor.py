@@ -1,6 +1,7 @@
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 
 from .entity import Base
+from .smart import FIELDS
 
 S = {
     "status": ("Stato", None),
@@ -27,7 +28,11 @@ class Reading(Base, SensorEntity):
     def __init__(self, hub, k, name, u):
         super().__init__(hub, k, name)
         self._attr_native_unit_of_measurement = u
-        if u and k not in ("energy", "hours0", "hours1"):
+        if (
+            u
+            and k not in ("energy", "hours0", "hours1", "clean", "filter")
+            and u != "kWh"
+        ):
             self._attr_state_class = SensorStateClass.MEASUREMENT
 
     @property
@@ -42,6 +47,7 @@ class Reading(Base, SensorEntity):
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    async_add_entities([Reading(entry.runtime_data, k, *v) for k, v in FIELDS.items()])
     if entry.runtime_data.single:
         names = {
             k: S[k]

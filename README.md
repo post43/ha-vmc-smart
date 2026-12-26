@@ -1,4 +1,4 @@
-# VMC Smart 3.2.0
+# VMC Smart 3.3.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -50,3 +50,27 @@ Le zone esistenti conservano il programma. In Monitor configurare volume comples
 - Orario e programmi climatici usano la fascia nei giorni attivi. Fuori fascia o nei giorni esclusi vale Base. Per fasce notturne conta il giorno di inizio. Le richieste climatiche valgono anche fuori fascia.
 - Automatica usa la maggiore richiesta fra temperatura e umidità relativa. Temperatura e Umidità regolano un solo parametro. Ogni grado o tre punti percentuali di eccesso richiedono due livelli aggiuntivi, entro il massimo automatico. Aumento dopo due minuti stabili, riduzione dopo cinque. Se manca un dato resta l'altro criterio valido o il livello orario dopo il ritardo. Nessun confronto con l'aria di reintegro. Verificare che aumentare l'estrazione sia opportuno.
 - Intermittente ripete fase accesa al livello in fascia e fase OFF, indipendentemente da giorni e orari. Parte dalla fase accesa e conserva il riferimento al riavvio. Boost ha precedenza nei programmi attivi. Non usare le pause se è richiesta ventilazione continua.
+
+## 3.3.0 · Gestione delle zone
+
+Dopo il riavvio aprire Impostazioni → Dispositivi e servizi → VMC Smart → Configura per la singola zona. Tutti i collegamenti sono facoltativi. Verificare le associazioni e i livelli prima di passare ad Automatica. I valori iniziali sono esempi configurabili, senza valore di prescrizione tecnica.
+
+### Programma e priorità
+
+- I giorni attivi seguono la fascia comune. Con Orari distinti ogni giorno ha un proprio inizio e fine. Alla prima attivazione viene copiata la fascia comune. Orari uguali coprono la giornata. Il turno oltre mezzanotte continua il giorno seguente. Un giorno disattivato usa Base salvo eventuale turno precedente e richieste automatiche. Valido in Automatica per entrambe le zone e per Orario e i programmi climatici della sola estrazione.
+- In Automatica un sensore binario attivo porta almeno al livello diurno, entro il massimo. Il mantenimento configurabile parte dall'ultimo segnale. Alla fine si torna alla logica oraria, senza spegnimento forzato.
+- Quando almeno uno split dichiara riscaldamento, raffrescamento, preriscaldamento o deumidificazione, Risparmio clima limita l'aumento climatico al livello programmato o di presenza. Non invia comandi agli split. L'opzione è inizialmente disattivata. Se manca hvac_action nessun risparmio viene applicato per quello split.
+- La CO₂ in ppm alla soglia configurata richiede il massimo automatico con precedenza sul risparmio. Rientro sotto soglia meno 100 ppm. Il Boost resta prioritario. Nessuna modifica a Manuale, ACH, Monitor o Spenta. In assenza di dati si torna alle richieste valide. La presenza di CO₂ elevata non dimostra l'efficacia dell'estrazione con aria di reintegro interna.
+- Il massimo automatico limita anche le richieste di presenza e CO₂. L'eventuale correzione di immissione si applica al livello finale. Non affidare funzioni di sicurezza ai sensori software o alle notifiche.
+
+### Avvisi e manutenzione
+
+Scegli un servizio notify.mobile_app del telefono registrato nell'app Companion, oppure none. La notifica contiene il nome della zona e il tipo di avviso. Le notifiche persistenti locali sono attive di default. Ritardo di 120 secondi per dati mancanti, stati incoerenti e comandi senza conferma, cinque minuti per CO₂ alta. Un solo avviso per evento persistente. I comandi e gli stati Tuya non misurano il flusso reale.
+
+Imposta separatamente le ore tra pulizie e tra controlli del filtro secondo il manuale del dispositivo. Zero disattiva il promemoria. Ogni zona conta un'ora se almeno un motore risulta acceso per un'ora. Il conteggio parte dall'aggiornamento. Usa i pulsanti dopo l'intervento per azzerare il relativo contatore.
+
+### Energia
+
+Seleziona solo misuratori di potenza distinti in W o kW. La somma viene integrata per ottenere kWh elettrici. Non includere lo stesso carico due volte. Un misuratore mancante interrompe il campionamento del totale. La perdita sensibile stimata in riscaldamento è separata dai consumi elettrici. Per un estrattore singolo serve anche la sonda di temperatura dell'aria di reintegro in °C, insieme a una portata configurata.
+
+I nuovi totali coprono giorno, mese e anno civili locali dal primo campione valido dopo l'aggiornamento. Niente ricostruzione retroattiva. L'intervallo normale è di 20 secondi. Le lacune oltre due minuti vengono omesse. Un periodo con lacune è parziale. Se si cambiano i misuratori, i valori già accumulati restano nel periodo. Le stime non sostituiscono misure strumentali.
