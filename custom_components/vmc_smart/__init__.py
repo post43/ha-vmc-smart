@@ -15,7 +15,7 @@ from homeassistant.util import dt
 from .engine import EX_NUM, NUM, climate, curve, demand_step, extract_plan, plan
 from .engine import number as parse_number
 from .smart import Supervisor, automatic
-from .split import Split
+from .split import Split, reset
 from .split import init as init_split
 
 PLATFORMS = ["button", "sensor", "number", "select", "switch", "time", "fan"]
@@ -28,6 +28,7 @@ class Hub:
     def __init__(self, hass, entry):
         self.hass = hass
         self.entry = entry
+        self.sources = dict(entry.data)
         self.store = Store(hass, 1, "vmc_smart." + entry.entry_id)
         self.entities = set()
         self.lock = asyncio.Lock()
@@ -55,6 +56,13 @@ class Hub:
         self.p.update(saved)
         if not self.single:
             init_split(self.p)
+        revision = self.sources.get("binding_revision", 0)
+        if self.p.get("binding_revision", 0) != revision:
+            self.p.update(mode="Monitor", boost=0, binding_revision=revision)
+            if not self.single:
+                reset(self.p)
+                self.p.pop("ac_error", None)
+            await self.store.async_save(dict(self.p))
         for i in range(7):
             self.p.setdefault(f"weekday{i}", True)
             self.p.setdefault(f"start{i}", self.p["start"])
@@ -71,7 +79,7 @@ class Hub:
         await self.tick()
 
     def read(self, key):
-        s = self.hass.states.get(self.entry.data[key])
+        s = self.hass.states.get(self.sources[key])
         return s.state if s else None
 
     async def change(self, key, val):
@@ -103,7 +111,9 @@ class Hub:
                 await self.update()
 
     async def send(self, key, val):
-        entity = self.entry.data[key]
+        if self.sources != self.entry.data:
+            raise RuntimeError("Zone configuration changed")
+        entity = self.sources[key]
         domain = entity.split(".")[0]
         service, field = (
             ("set_value", "value")
@@ -267,7 +277,8 @@ class Hub:
         except Exception:
             LOGGER.exception("VMC Smart command failed")
             v["status"] = "Errore • verifica locale"
-        await self.split.tick(now)
+        if self.sources == self.entry.data:
+            await self.split.tick(now)
         await self.smart.finish(now)
         self.store.async_delay_save(lambda: dict(p), 10)
         for entity in tuple(self.entities):
@@ -379,6 +390,8 @@ async def async_setup_entry(hass, entry):
         )
 
     async def options_changed(hass, entry):
+        if hub.closed or hub.sources != entry.data:
+            return
         watch()
         await hub.tick()
 

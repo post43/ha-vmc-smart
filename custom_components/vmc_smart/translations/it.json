@@ -40,12 +40,32 @@
           "t0": "Estrazione • temperatura °C",
           "h0": "Estrazione • umidità %"
         }
+      },
+      "reconfigure": {
+        "title": "Entità della zona",
+        "description": "Le modifiche riportano la zona in Monitor e disattivano Boost e controllo split. I vecchi dispositivi restano nel loro stato. Verifica le tarature prima di riattivare la zona.",
+        "data": {
+          "fan0": "Estrazione • ventola",
+          "speed0": "Estrazione • livello",
+          "preset0": "Estrazione • modalità",
+          "t0": "Estrazione • temperatura °C",
+          "h0": "Estrazione • umidità %",
+          "fan1": "Immissione • ventola",
+          "speed1": "Immissione • livello",
+          "preset1": "Immissione • modalità",
+          "t1": "Immissione • temperatura °C",
+          "h1": "Immissione • umidità %"
+        }
       }
     },
     "error": {
       "duplicate": "Seleziona entità distinte.",
       "used": "Attuatore già associato.",
       "unsupported": "Controlla livelli 1–10 e modalità ON/OFF."
+    },
+    "abort": {
+      "unchanged": "Nessuna modifica.",
+      "reconfigure_successful": "Entità aggiornate. Zona in Monitor."
     }
   },
   "options": {

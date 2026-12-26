@@ -30,7 +30,12 @@ class Flow(config_entries.ConfigFlow, domain="vmc_smart"):
     async def async_step_extract(self, user_input=None):
         return self._form("extract", user_input)
 
-    def _form(self, kind, user_input):
+    async def async_step_reconfigure(self, user_input=None):
+        entry = self._get_reconfigure_entry()
+        kind = "extract" if entry.data.get("extract_only") else "dual"
+        return self._form(kind, user_input, entry)
+
+    def _form(self, kind, user_input, entry=None):
         single = kind == "extract"
         fields = {k: v for k, v in FIELDS.items() if not single or k.endswith("0")}
         error = {}
@@ -42,6 +47,7 @@ class Flow(config_entries.ConfigFlow, domain="vmc_smart"):
             elif any(
                 ids.intersection(e.data.get(k) for k in FIELDS if FIELDS[k] != "sensor")
                 for e in self._async_current_entries()
+                if entry is None or e.entry_id != entry.entry_id
             ):
                 error["base"] = "used"
             else:
@@ -59,6 +65,16 @@ class Flow(config_entries.ConfigFlow, domain="vmc_smart"):
                         or speed.attributes.get("max") != 10
                     ):
                         error["base"] = "unsupported"
+                if not error and entry is not None:
+                    changes = {k: u[k] for k in fields if u[k] != entry.data.get(k)}
+                    if not changes:
+                        return self.async_abort(reason="unchanged")
+                    changes["binding_revision"] = (
+                        entry.data.get("binding_revision", 0) + 1
+                    )
+                    return self.async_update_reload_and_abort(
+                        entry, data_updates=changes
+                    )
                 if not error:
                     return self.async_create_entry(
                         title=u["name"], data={**u, "extract_only": single}
@@ -75,14 +91,17 @@ class Flow(config_entries.ConfigFlow, domain="vmc_smart"):
                     unit_of_measurement=unit,
                 )
             )
+        if entry is not None:
+            schema = {}
         for k, v in fields.items():
             schema[vol.Required(k)] = selector.EntitySelector(
                 selector.EntitySelectorConfig(domain=v)
             )
         return self.async_show_form(
-            step_id=kind,
+            step_id="reconfigure" if entry is not None else kind,
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(schema), user_input or {}
+                vol.Schema(schema),
+                user_input or (dict(entry.data) if entry is not None else {}),
             ),
             errors=error,
         )

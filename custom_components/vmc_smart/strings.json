@@ -40,12 +40,32 @@
           "t0": "Extract • temperature °C",
           "h0": "Extract • humidity %"
         }
+      },
+      "reconfigure": {
+        "title": "Zone entities",
+        "description": "Changing bindings returns this zone to Monitor and disables Boost and split control. Old devices keep their state. Check calibration before resuming.",
+        "data": {
+          "fan0": "Extract • fan",
+          "speed0": "Extract • level",
+          "preset0": "Extract • mode",
+          "t0": "Extract • temperature °C",
+          "h0": "Extract • humidity %",
+          "fan1": "Supply • fan",
+          "speed1": "Supply • level",
+          "preset1": "Supply • mode",
+          "t1": "Supply • temperature °C",
+          "h1": "Supply • humidity %"
+        }
       }
     },
     "error": {
       "duplicate": "Choose distinct entities.",
       "used": "Actuator already assigned.",
       "unsupported": "Check levels 1–10 and ON/OFF options."
+    },
+    "abort": {
+      "unchanged": "No changes.",
+      "reconfigure_successful": "Entities updated. Zone in Monitor."
     }
   },
   "options": {

@@ -1,4 +1,4 @@
-# VMC Smart 3.4.0
+# VMC Smart 3.5.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -85,3 +85,9 @@ Solo per zone a doppio flusso. In Configura scegli un singolo split comandabile 
 - Presenza può estendere la fascia. Risparmio estivo aumenta l’obiettivo di 1 °C con free cooling abilitato, aria esterna di almeno 18 °C e almeno 2 °C più fresca, con umidità assoluta non superiore a quella interna.
 - Un cambio esterno di modalità o obiettivo rilevato da Home Assistant, fuori dalle conferme attese, sospende la gestione per 60 minuti configurabili e revoca l’arresto automatico per quel ciclo. Un telecomando senza ritorno di stato non è rilevabile.
 - Controllare Stato split. Dopo un errore o mancata conferma verificare l’apparecchio prima di riabilitare. I comandi dipendono dalla disponibilità di Home Assistant e dei dispositivi.
+
+## Modificare le entità di una zona • 3.5.0
+
+In Impostazioni → Dispositivi e servizi → VMC Smart apri il menu ⋮ della voce della zona e scegli Riconfigura. Sostituisci solo le entità interessate. Per ogni flusso sono disponibili ventola, velocità, modalità, temperatura e umidità. Le zone di sola estrazione mostrano solo il primo gruppo. Configura mantiene le opzioni per gli ingressi facoltativi e il climatizzatore.
+
+Prima di scollegare gli attuatori verifica lo stato dei vecchi dispositivi, che non vengono spenti. Una modifica effettiva conserva gli identificativi della zona, gli orari e le tarature, torna in Monitor e annulla Boost e controllo automatico dello split. Controlla che le letture e le tarature corrispondano al nuovo hardware prima di riselezionare il programma e riabilitare lo split.
