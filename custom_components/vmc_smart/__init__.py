@@ -153,6 +153,9 @@ class Hub:
                 if state == "on" and n and n.is_integer() and 1 <= n <= 10
                 else None
             )
+            v[f"level{j}"] = (
+                None if v[f"q{j}"] is None else 0 if state == "off" else int(n)
+            )
         valid = v["a0"] is not None and v["a1"] is not None
         request = False
         if valid:

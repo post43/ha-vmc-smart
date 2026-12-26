@@ -1,4 +1,4 @@
-# VMC Smart 3.0.1
+# VMC Smart 3.0.2
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -32,3 +32,6 @@ Test della logica con `python test_engine.py`. Verificare sempre la compatibilit
 ### Stato motore dalla versione 3.0.1
 
 OFF sul selettore indica arresto anche se la ventola logica rimane accesa e conserva il livello. La stima di marcia richiede ON sul selettore e fan acceso. Negli altri casi lo stato è indeterminato. Le ore e l'energia precedenti restano nello storico. I totali giornalieri ripartono a mezzanotte.
+
+### Scheda 1.1
+La [scheda VMC Smart](https://github.com/post43/vmc-smart-card) legge fan_level dalle due portate (0 da ferma, 1–10 in marcia, sconosciuto se indeterminato) e boost_end_epoch dallo switch Boost (secondi Unix). I livelli provengono dai regolatori, senza misura dei giri.

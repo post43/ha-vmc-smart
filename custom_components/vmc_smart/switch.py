@@ -7,6 +7,12 @@ from .entity import Base
 
 class Toggle(Base, SwitchEntity):
     @property
+    def extra_state_attributes(self):
+        if self.key == "boost":
+            return {"boost_end_epoch": self.hub.p["boost"] if self.is_on else 0}
+        return None
+
+    @property
     def is_on(self):
         return (
             self.hub.p["boost"] > dt.now().timestamp()

@@ -31,6 +31,12 @@ class Reading(Base, SensorEntity):
             self._attr_state_class = SensorStateClass.MEASUREMENT
 
     @property
+    def extra_state_attributes(self):
+        if self.key in ("q0", "q1"):
+            return {"fan_level": self.hub.values.get("level" + self.key[-1])}
+        return None
+
+    @property
     def native_value(self):
         return self.hub.values.get(self.key)
 
