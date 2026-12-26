@@ -1,0 +1,32 @@
+{
+  "title": "VMC Smart",
+  "config": {
+    "step": {
+      "user": {
+        "title": "VMC Smart",
+        "description": "Indoor extract and outdoor supply. Starts in read-only mode.",
+        "data": {
+          "name": "Zone name",
+          "volume": "Volume",
+          "flow": "Nominal airflow per fan",
+          "ach": "Target ACH",
+          "fan0": "Extract • fan",
+          "speed0": "Extract • level",
+          "preset0": "Extract • mode",
+          "t0": "Extract • temperature °C",
+          "h0": "Extract • humidity %",
+          "fan1": "Supply • fan",
+          "speed1": "Supply • level",
+          "preset1": "Supply • mode",
+          "t1": "Supply • temperature °C",
+          "h1": "Supply • humidity %"
+        }
+      }
+    },
+    "error": {
+      "duplicate": "Choose distinct entities.",
+      "used": "Actuator already assigned.",
+      "unsupported": "Check levels 1–10 and ON/OFF options."
+    }
+  }
+}

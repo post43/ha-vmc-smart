@@ -1,0 +1,39 @@
+from homeassistant.components.sensor import SensorEntity, SensorStateClass
+
+from .entity import Base
+
+S = {
+    "status": ("Stato", None),
+    "climate": ("Richiesta climatica", None),
+    "season_now": ("Stagione attiva", None),
+    "power": ("Dispersione stimata", "W"),
+    "energy": ("Perdita termica oggi", "kWh"),
+    "changes": ("Ricambi stimati", "1/h"),
+    "calibration": ("Livelli calibrati", None),
+}
+for j, l in enumerate(("interno", "esterno")):
+    for k, label, u in [
+        ("t", "Temperatura", "°C"),
+        ("h", "Umidità", "%"),
+        ("a", "Umidità assoluta", "g/m³"),
+        ("d", "Punto di rugiada", "°C"),
+        ("q", "Portata stimata", "m³/h"),
+        ("hours", "Ore oggi", "h"),
+    ]:
+        S[k + str(j)] = (label + " • " + l, u)
+
+
+class Reading(Base, SensorEntity):
+    def __init__(self, hub, k, name, u):
+        super().__init__(hub, k, name)
+        self._attr_native_unit_of_measurement = u
+        if u and k not in ("energy", "hours0", "hours1"):
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self):
+        return self.hub.values.get(self.key)
+
+
+async def async_setup_entry(hass, entry, async_add_entities):
+    async_add_entities(Reading(entry.runtime_data, k, *v) for k, v in S.items())

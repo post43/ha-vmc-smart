@@ -1,0 +1,230 @@
+"""Paired ventilation controller."""
+
+import asyncio
+import logging
+from datetime import timedelta
+
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt
+
+from .engine import NUM, climate, curve, plan
+from .engine import number as parse_number
+
+PLATFORMS = ["sensor", "number", "select", "switch", "time", "fan"]
+LOGGER = logging.getLogger(__name__)
+
+
+class Hub:
+    def __init__(self, hass, entry):
+        self.hass = hass
+        self.entry = entry
+        self.store = Store(hass, 1, "vmc_smart." + entry.entry_id)
+        self.entities = set()
+        self.lock = asyncio.Lock()
+        self.pending = None
+        self.demand = False
+        self.last = None
+        self.values = {}
+        self.closed = False
+        self.misses = 0
+
+    async def load(self):
+        self.p = {k: self.entry.data.get(k, v[4]) for k, v in NUM.items()}
+        self.p.update(
+            mode="Monitor",
+            season="Calendario",
+            cool=False,
+            boost=0,
+            start="08:00:00",
+            end="18:00:00",
+        )
+        self.p.update(await self.store.async_load() or {})
+        await self.tick()
+
+    def read(self, key):
+        s = self.hass.states.get(self.entry.data[key])
+        return s.state if s else None
+
+    async def change(self, key, val):
+        async with self.lock:
+            if self.closed:
+                return
+            self.p[key] = val
+            if key == "mode" and val in ("Spenta", "Monitor"):
+                self.p["boost"] = 0
+            self.misses = 0
+            await self.store.async_save(dict(self.p))
+            await self.update()
+
+    async def tick(self, *args):
+        async with self.lock:
+            if not self.closed:
+                await self.update()
+
+    async def send(self, key, val):
+        entity = self.entry.data[key]
+        domain = entity.split(".")[0]
+        service, field = (
+            ("set_value", "value")
+            if domain == "number"
+            else ("select_option", "option")
+        )
+        await asyncio.wait_for(
+            self.hass.services.async_call(
+                domain, service, {"entity_id": entity, field: val}, blocking=True
+            ),
+            12,
+        )
+
+    async def control(self, target):
+        if target is None:
+            return "Monitor"
+        status = [self.read(f"preset{j}") for j in (0, 1)]
+        if any(s not in ("ON", "OFF") for s in status):
+            return "Sospesa • modalità Tuya"
+        if target[0] and any(
+            self.read(f"fan{j}") not in ("on", "off")
+            or parse_number(self.read(f"speed{j}")) is None
+            for j in (0, 1)
+        ):
+            return "Sospesa • dispositivo assente"
+        mode = "ON" if target[0] else "OFF"
+        mismatch = any(
+            self.read(f"fan{j}") != mode.lower()
+            or status[j] != mode
+            or (target[j] and parse_number(self.read(f"speed{j}")) != target[j])
+            for j in (0, 1)
+        )
+        if not mismatch:
+            self.misses = 0
+            return "Conferma software"
+        self.misses += 1
+        if self.misses > 3:
+            return "Verifica sul posto • riseleziona programma"
+        if target[0]:
+            for j, n in enumerate(target):
+                if parse_number(self.read(f"speed{j}")) != n:
+                    await self.send(f"speed{j}", n)
+            if any(
+                parse_number(self.read(f"speed{j}")) != n for j, n in enumerate(target)
+            ):
+                return "Attesa livelli"
+        results = await asyncio.gather(
+            *(
+                self.send(f"preset{j}", mode)
+                for j in (0, 1)
+                if status[j] != mode or self.read(f"fan{j}") != mode.lower()
+            ),
+            return_exceptions=True,
+        )
+        if any(isinstance(x, Exception) for x in results):
+            return "Errore comando • verifica ventole"
+        return "Attesa conferma"
+
+    async def update(self):
+        now = dt.now()
+        stamp = now.timestamp()
+        p = self.p
+        v = self.values
+        summer = p["season"] == "Estate" or (
+            p["season"] == "Calendario" and 5 <= now.month <= 9
+        )
+        v["season_now"] = "Estate" if summer else "Inverno"
+        for j in (0, 1):
+            t, h = [parse_number(self.read(k + str(j))) for k in ("t", "h")]
+            v[f"t{j}"], v[f"h{j}"] = t, h
+            v[f"a{j}"], v[f"d{j}"] = climate(t, h)
+            n = parse_number(self.read(f"speed{j}"))
+            state = self.read(f"fan{j}")
+            v[f"q{j}"] = (
+                0
+                if state == "off"
+                else curve(p, j)[int(n)]
+                if state == "on" and n and n.is_integer() and 1 <= n <= 10
+                else None
+            )
+        valid = v["a0"] is not None and v["a1"] is not None
+        request = False
+        if valid:
+            delta = v["a0"] - v["a1"]
+            i, o = v["t0"], v["t1"]
+            request = (v["h0"] > p["rh"] + 3 and delta > 1 and abs(i - o) <= 6) or (
+                summer
+                and p["cool"]
+                and delta >= 0
+                and i > p["temp"]
+                and 18 <= o <= i - 2
+            )
+        if request == self.demand:
+            self.pending = None
+        elif self.pending is None:
+            self.pending = stamp
+        elif stamp - self.pending >= (180 if request else 300):
+            self.demand = request
+            self.pending = None
+        v["climate"] = (
+            "Sensori assenti"
+            if not valid
+            else "Intensiva"
+            if self.demand
+            else "Ordinaria"
+        )
+        q = v["q1"]
+        v["changes"] = round(q / p["volume"], 2) if q is not None else None
+        v["power"] = (
+            round(0.34 * q * max(0, i - o), 1) if valid and q is not None else None
+        )
+        if p.get("date") != now.date().isoformat():
+            p.update(date=now.date().isoformat(), energy=0, hours0=0, hours1=0)
+            self.last = None
+        if self.last:
+            start, w, states = self.last
+            hours = max(0, stamp - start) / 3600 if stamp - start <= 120 else 0
+            p["energy"] += hours * (w or 0) / 1000
+            for j, s in enumerate(states):
+                if s == "on":
+                    p[f"hours{j}"] += hours
+        self.last = (stamp, v["power"], [self.read(f"fan{j}") for j in (0, 1)])
+        for k in ("energy", "hours0", "hours1"):
+            v[k] = round(p[k], 4)
+        v["calibration"] = sum(p[k] > 0 for k in NUM if k.startswith("q"))
+        self.store.async_delay_save(lambda: dict(p), 60)
+        try:
+            target = plan(p, now, self.demand)
+            if target != getattr(self, "target", None):
+                self.misses = 0
+            self.target = target
+            v["status"] = await self.control(target)
+        except ValueError as exc:
+            v["status"] = str(exc)
+        except Exception:
+            LOGGER.exception("VMC Smart command failed")
+            v["status"] = "Errore • verifica locale"
+        for entity in tuple(self.entities):
+            entity.async_write_ha_state()
+
+
+async def async_setup_entry(hass, entry):
+    hub = Hub(hass, entry)
+    entry.runtime_data = hub
+    await hub.load()
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(
+        async_track_time_interval(hass, hub.tick, timedelta(seconds=20))
+    )
+    return True
+
+
+async def async_unload_entry(hass, entry):
+    hub = entry.runtime_data
+    async with hub.lock:
+        ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+        if ok:
+            hub.closed = True
+            await hub.store.async_save(dict(hub.p))
+        return ok
+
+
+async def async_remove_entry(hass, entry):
+    await Store(hass, 1, "vmc_smart." + entry.entry_id).async_remove()

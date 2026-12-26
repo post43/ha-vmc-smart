@@ -1,0 +1,32 @@
+{
+  "title": "VMC Smart",
+  "config": {
+    "step": {
+      "user": {
+        "title": "VMC Smart",
+        "description": "Estrazione interna e immissione esterna. Avvio in sola lettura.",
+        "data": {
+          "name": "Nome zona",
+          "volume": "Volume",
+          "flow": "Portata nominale per ventola",
+          "ach": "Obiettivo ACH",
+          "fan0": "Estrazione • ventola",
+          "speed0": "Estrazione • livello",
+          "preset0": "Estrazione • modalità",
+          "t0": "Estrazione • temperatura °C",
+          "h0": "Estrazione • umidità %",
+          "fan1": "Immissione • ventola",
+          "speed1": "Immissione • livello",
+          "preset1": "Immissione • modalità",
+          "t1": "Immissione • temperatura °C",
+          "h1": "Immissione • umidità %"
+        }
+      }
+    },
+    "error": {
+      "duplicate": "Seleziona entità distinte.",
+      "used": "Attuatore già associato.",
+      "unsupported": "Controlla livelli 1–10 e modalità ON/OFF."
+    }
+  }
+}

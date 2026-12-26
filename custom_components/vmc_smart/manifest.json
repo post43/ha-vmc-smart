@@ -1,0 +1,11 @@
+{
+  "domain":"vmc_smart",
+  "name":"VMC Smart",
+  "codeowners":["@post43"],
+  "config_flow":true,
+  "documentation":"https://github.com/post43/ha-vmc-smart",
+  "integration_type":"device",
+  "iot_class":"calculated",
+  "issue_tracker":"https://github.com/post43/ha-vmc-smart/issues",
+  "version":"3.0.0"
+}
