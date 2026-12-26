@@ -32,6 +32,9 @@ class Toggle(Base, SwitchEntity):
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    if entry.runtime_data.single:
+        async_add_entities([Toggle(entry.runtime_data, "boost", "Boost 15 min")])
+        return
     async_add_entities(
         [
             Toggle(entry.runtime_data, "boost", "Boost 15 min"),

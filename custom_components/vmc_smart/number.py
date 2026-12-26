@@ -26,4 +26,8 @@ class Setting(Base, NumberEntity):
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities(Setting(entry.runtime_data, k, v) for k, v in NUM.items())
+    async_add_entities(
+        Setting(entry.runtime_data, k, v)
+        for k, v in NUM.items()
+        if not entry.runtime_data.single or k in ("manual", "low", "day")
+    )

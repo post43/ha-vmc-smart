@@ -4,6 +4,13 @@
     "step": {
       "user": {
         "title": "VMC Smart",
+        "menu_options": {
+          "dual": "Doppio flusso",
+          "extract": "Solo estrazione"
+        }
+      },
+      "dual": {
+        "title": "VMC Smart",
         "description": "Estrazione interna e immissione esterna. Avvio in sola lettura.",
         "data": {
           "name": "Nome zona",
@@ -20,6 +27,18 @@
           "preset1": "Immissione • modalità",
           "t1": "Immissione • temperatura °C",
           "h1": "Immissione • umidità %"
+        }
+      },
+      "extract": {
+        "title": "Solo estrazione",
+        "description": "Zona indipendente. Avvio in Monitor senza comandi.",
+        "data": {
+          "name": "Nome zona",
+          "fan0": "Estrazione • ventola",
+          "speed0": "Estrazione • livello",
+          "preset0": "Estrazione • modalità",
+          "t0": "Estrazione • temperatura °C",
+          "h0": "Estrazione • umidità %"
         }
       }
     },

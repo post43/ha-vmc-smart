@@ -13,6 +13,9 @@ class Paired(Base, FanEntity):
 
     @property
     def is_on(self):
+        if self.hub.single:
+            state = self.hub.motor(0)
+            return state == "on" if state else None
         states = [self.hub.motor(j) for j in (0, 1)]
         if "on" in states:
             return True
@@ -23,7 +26,7 @@ class Paired(Base, FanEntity):
     async def async_turn_on(self, percentage=None, preset_mode=None, **kwargs):
         if not self.available:
             raise HomeAssistantError("Monitor")
-        await self.hub.change("mode", "Automatica")
+        await self.hub.change("mode", "Manuale" if self.hub.single else "Automatica")
 
     async def async_turn_off(self, **kwargs):
         if not self.available:

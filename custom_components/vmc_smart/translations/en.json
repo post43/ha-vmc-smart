@@ -4,6 +4,13 @@
     "step": {
       "user": {
         "title": "VMC Smart",
+        "menu_options": {
+          "dual": "Dual flow",
+          "extract": "Extract only"
+        }
+      },
+      "dual": {
+        "title": "VMC Smart",
         "description": "Indoor extract and outdoor supply. Starts in read-only mode.",
         "data": {
           "name": "Zone name",
@@ -20,6 +27,18 @@
           "preset1": "Supply • mode",
           "t1": "Supply • temperature °C",
           "h1": "Supply • humidity %"
+        }
+      },
+      "extract": {
+        "title": "Extract only",
+        "description": "Independent zone. Starts in read-only mode.",
+        "data": {
+          "name": "Zone name",
+          "fan0": "Extract • fan",
+          "speed0": "Extract • level",
+          "preset0": "Extract • mode",
+          "t0": "Extract • temperature °C",
+          "h0": "Extract • humidity %"
         }
       }
     },

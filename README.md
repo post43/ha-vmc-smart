@@ -1,4 +1,4 @@
-# VMC Smart 3.0.2
+# VMC Smart 3.1.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -35,3 +35,9 @@ OFF sul selettore indica arresto anche se la ventola logica rimane accesa e cons
 
 ### Scheda 1.1
 La [scheda VMC Smart](https://github.com/post43/vmc-smart-card) legge fan_level dalle due portate (0 da ferma, 1–10 in marcia, sconosciuto se indeterminato) e boost_end_epoch dallo switch Boost (secondi Unix). I livelli provengono dai regolatori, senza misura dei giri.
+
+## 3.1.0 · Estrattore indipendente
+
+Aggiungi una nuova voce VMC Smart da Dispositivi e servizi. Scegli Solo estrazione e assegna un nome univoco. Seleziona ventola, regolatore numerico con livelli 1–10, selettore ON/OFF, temperatura in °C e umidità relativa in %. Il doppio flusso esistente conserva le proprie impostazioni. Non riutilizzare gli attuatori di altre zone.
+
+La nuova zona parte in Monitor. Verifica fisicamente che OFF arresti la ventola e ON mantenga il livello scelto. Manuale usa il valore impostato. Base usa il livello base. Orario applica il livello in fascia tra inizio incluso e fine esclusa, e Base fuori fascia. Orari uguali coprono la giornata. Boost richiede il livello 10 per 15 minuti nei programmi attivi. Spenta richiede OFF. Monitor non modifica lo stato fisico. La ventola virtuale accesa richiama Manuale. Nessuna stima di ACH, portata o dispersione per la sola estrazione. Controlla l'effetto sulle pressioni e il percorso di reintegro aria prima di usare le zone insieme.

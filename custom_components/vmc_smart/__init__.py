@@ -8,7 +8,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt
 
-from .engine import NUM, climate, curve, plan
+from .engine import NUM, climate, curve, extract_plan, plan
 from .engine import number as parse_number
 
 PLATFORMS = ["sensor", "number", "select", "switch", "time", "fan"]
@@ -16,6 +16,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 class Hub:
+    single = False
+
     def __init__(self, hass, entry):
         self.hass = hass
         self.entry = entry
@@ -89,13 +91,13 @@ class Hub:
     async def control(self, target):
         if target is None:
             return "Monitor"
-        status = [self.read(f"preset{j}") for j in (0, 1)]
+        status = [self.read(f"preset{j}") for j in range(len(target))]
         if any(s not in ("ON", "OFF") for s in status):
             return "Sospesa • modalità Tuya"
         if target[0] and any(
             self.read(f"fan{j}") not in ("on", "off")
             or parse_number(self.read(f"speed{j}")) is None
-            for j in (0, 1)
+            for j in range(len(target))
         ):
             return "Sospesa • dispositivo assente"
         mode = "ON" if target[0] else "OFF"
@@ -103,7 +105,7 @@ class Hub:
             self.motor(j) != mode.lower()
             or status[j] != mode
             or (target[j] and parse_number(self.read(f"speed{j}")) != target[j])
-            for j in (0, 1)
+            for j in range(len(target))
         )
         if not mismatch:
             self.misses = 0
@@ -122,7 +124,7 @@ class Hub:
         results = await asyncio.gather(
             *(
                 self.send(f"preset{j}", mode)
-                for j in (0, 1)
+                for j in range(len(target))
                 if status[j] != mode
             ),
             return_exceptions=True,
@@ -185,8 +187,11 @@ class Hub:
         q = v["q1"]
         v["changes"] = round(q / p["volume"], 2) if q is not None else None
         v["power"] = (
-            0.0 if q == 0 else
-            round(0.34 * q * max(0, i - o), 1) if valid and q is not None else None
+            0.0
+            if q == 0
+            else round(0.34 * q * max(0, i - o), 1)
+            if valid and q is not None
+            else None
         )
         if p.get("date") != now.date().isoformat():
             p.update(date=now.date().isoformat(), energy=0, hours0=0, hours1=0)
@@ -218,8 +223,52 @@ class Hub:
             entity.async_write_ha_state()
 
 
+class ExtractHub(Hub):
+    single = True
+
+    async def update(self):
+        now = dt.now()
+        stamp = now.timestamp()
+        p, v = self.p, self.values
+        state = self.motor(0)
+        speed = parse_number(self.read("speed0"))
+        v["level0"] = (
+            0
+            if state == "off"
+            else int(speed)
+            if state == "on" and speed and speed.is_integer() and 1 <= speed <= 10
+            else None
+        )
+        v["t0"] = parse_number(self.read("t0"))
+        v["h0"] = parse_number(self.read("h0"))
+        v["a0"], v["d0"] = climate(v["t0"], v["h0"])
+        if p.get("date") != now.date().isoformat():
+            p.update(date=now.date().isoformat(), hours0=0)
+            self.last = None
+        if self.last:
+            previous, running = self.last
+            if running and 0 < stamp - previous <= 120:
+                p["hours0"] += (stamp - previous) / 3600
+        self.last = (stamp, state == "on")
+        v["hours0"] = round(p["hours0"], 4)
+        self.store.async_delay_save(lambda: dict(p), 60)
+        try:
+            target = extract_plan(p, now)
+            if target != getattr(self, "target", None):
+                self.misses = 0
+            self.target = target
+            v["status"] = await self.control(target)
+            if state is None and target is None:
+                v["status"] = "Monitor • stato incerto"
+        except Exception:
+            LOGGER.exception("Extract command failed")
+            v["status"] = "Errore • verifica locale"
+        for entity in tuple(self.entities):
+            entity.async_write_ha_state()
+
+
 async def async_setup_entry(hass, entry):
-    hub = Hub(hass, entry)
+    hub = (ExtractHub if entry.data.get("extract_only") else Hub)(hass, entry)
     entry.runtime_data = hub
     await hub.load()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
