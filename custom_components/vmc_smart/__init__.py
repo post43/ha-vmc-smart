@@ -15,6 +15,8 @@ from homeassistant.util import dt
 from .engine import EX_NUM, NUM, climate, curve, demand_step, extract_plan, plan
 from .engine import number as parse_number
 from .smart import Supervisor, automatic
+from .split import Split
+from .split import init as init_split
 
 PLATFORMS = ["button", "sensor", "number", "select", "switch", "time", "fan"]
 LOGGER = logging.getLogger(__name__)
@@ -34,6 +36,8 @@ class Hub:
         self.last = None
         self.values = {}
         self.smart = Supervisor(self)
+        if not self.single:
+            self.split = Split(self)
         self.closed = False
         self.misses = 0
 
@@ -49,6 +53,8 @@ class Hub:
         )
         saved = await self.store.async_load() or {}
         self.p.update(saved)
+        if not self.single:
+            init_split(self.p)
         for i in range(7):
             self.p.setdefault(f"weekday{i}", True)
             self.p.setdefault(f"start{i}", self.p["start"])
@@ -82,6 +88,8 @@ class Hub:
                     for keytime in ("start", "end"):
                         self.p[f"{keytime}{i}"] = self.p[keytime]
                 self.p["week_initialized"] = True
+            if not self.single:
+                self.split.change(key, val)
             self.p[key] = val
             if key == "mode" and val in ("Spenta", "Monitor"):
                 self.p["boost"] = 0
@@ -259,6 +267,7 @@ class Hub:
         except Exception:
             LOGGER.exception("VMC Smart command failed")
             v["status"] = "Errore • verifica locale"
+        await self.split.tick(now)
         await self.smart.finish(now)
         self.store.async_delay_save(lambda: dict(p), 10)
         for entity in tuple(self.entities):

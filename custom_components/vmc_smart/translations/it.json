@@ -65,12 +65,16 @@
           "filter_hours": "Filtro ogni N ore di marcia (0 disattiva)",
           "local": "Avvisi persistenti in Home Assistant",
           "economy": "Limita intensificazione climatica con split attivo",
-          "phone": "Smartphone per avvisi (none disattiva)"
+          "phone": "Smartphone per avvisi (none disattiva)",
+          "split": "Singolo split comandabile • consenso separato"
         }
       }
     },
     "error": {
       "phone": "Seleziona un servizio mobile_app disponibile oppure none."
+    },
+    "abort": {
+      "split_used": "Split già associato a un’altra zona."
     }
   }
 }

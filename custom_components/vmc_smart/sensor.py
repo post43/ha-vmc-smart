@@ -37,6 +37,8 @@ class Reading(Base, SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        if self.key == "ac_status":
+            return {"split_entity": self.hub.entry.options.get("split")}
         if self.key in ("q0", "q1"):
             return {"fan_level": self.hub.values.get("level" + self.key[-1])}
         return None
@@ -66,4 +68,5 @@ async def async_setup_entry(hass, entry, async_add_entities):
         names["level0"] = ("Livello estrazione", None)
         async_add_entities(Reading(entry.runtime_data, k, *v) for k, v in names.items())
         return
+    async_add_entities([Reading(entry.runtime_data, "ac_status", "Stato split", None)])
     async_add_entities(Reading(entry.runtime_data, k, *v) for k, v in S.items())

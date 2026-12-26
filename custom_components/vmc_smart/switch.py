@@ -4,6 +4,7 @@ from homeassistant.util import dt
 
 from .engine import DAYS
 from .entity import Base
+from .split import SWITCHES
 
 
 class Toggle(Base, SwitchEntity):
@@ -40,5 +41,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
     ]
     if not hub.single:
         items.append(Toggle(hub, "cool", "Free cooling"))
+        items.extend(Toggle(hub, k, name) for k, name in SWITCHES.items())
     items.extend(Toggle(hub, f"weekday{i}", day) for i, day in enumerate(DAYS))
     async_add_entities(items)

@@ -98,6 +98,13 @@ class SmartOptions(config_entries.OptionsFlow):
         opts = self.config_entry.options
         error = {}
         if user_input is not None:
+            selected = user_input.get("split")
+            if selected and any(
+                e.entry_id != self.config_entry.entry_id
+                and e.options.get("split") == selected
+                for e in self.hass.config_entries.async_entries("vmc_smart")
+            ):
+                return self.async_abort(reason="split_used")
             dest = user_input.get("phone", "none").strip().removeprefix("notify.")
             if dest == "none" or (
                 dest.startswith("mobile_app_")
@@ -116,6 +123,8 @@ class SmartOptions(config_entries.OptionsFlow):
         ]
         if self.config_entry.data.get("extract_only"):
             fields.append(("inlet", "sensor", False))
+        else:
+            fields.append(("split", "climate", False))
         for key, domain, multi in fields:
             schema[vol.Optional(key)] = selector.EntitySelector(
                 selector.EntitySelectorConfig(domain=domain, multiple=multi)

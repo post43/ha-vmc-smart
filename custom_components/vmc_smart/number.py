@@ -2,6 +2,7 @@ from homeassistant.components.number import NumberEntity, NumberMode
 
 from .engine import EX_NUM, NUM
 from .entity import Base
+from .split import SETTINGS
 
 
 class Setting(Base, NumberEntity):
@@ -28,5 +29,7 @@ class Setting(Base, NumberEntity):
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(
         Setting(entry.runtime_data, k, v)
-        for k, v in (EX_NUM if entry.runtime_data.single else NUM).items()
+        for k, v in (
+            EX_NUM if entry.runtime_data.single else {**NUM, **SETTINGS}
+        ).items()
     )

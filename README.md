@@ -1,4 +1,4 @@
-# VMC Smart 3.3.0
+# VMC Smart 3.4.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -74,3 +74,14 @@ Imposta separatamente le ore tra pulizie e tra controlli del filtro secondo il m
 Seleziona solo misuratori di potenza distinti in W o kW. La somma viene integrata per ottenere kWh elettrici. Non includere lo stesso carico due volte. Un misuratore mancante interrompe il campionamento del totale. La perdita sensibile stimata in riscaldamento è separata dai consumi elettrici. Per un estrattore singolo serve anche la sonda di temperatura dell'aria di reintegro in °C, insieme a una portata configurata.
 
 I nuovi totali coprono giorno, mese e anno civili locali dal primo campione valido dopo l'aggiornamento. Niente ricostruzione retroattiva. L'intervallo normale è di 20 secondi. Le lacune oltre due minuti vengono omesse. Un periodo con lacune è parziale. Se si cambiano i misuratori, i valori già accumulati restano nel periodo. Le stime non sostituiscono misure strumentali.
+
+## Controllo opzionale dello split • 3.4.0
+
+Solo per zone a doppio flusso. In Configura scegli un singolo split comandabile in °C. La lista dei climatizzatori monitorati non concede permessi. Tutti gli interruttori di controllo partono spenti. Scegli obiettivi inverno/estate (21/26 °C iniziali), stagione, giorni e orari. Abilita i permessi desiderati, poi Controllo split.
+
+- Avvio richiede anche Setpoint. In Automatica o ACH, con conferma software VMC, in fascia e con scarto di almeno 0,5 °C dalla sonda interna, avvia heat in inverno o cool in estate. Regola il setpoint dopo la conferma della modalità.
+- Setpoint può modificare anche uno split già acceso nella modalità stagionale. Le altre modalità restano invariate.
+- Arresto fuori fascia solo se avviato dalla VMC e ancora sotto il suo controllo. Passare in Monitor o disabilitare il controllo lascia lo split nello stato corrente.
+- Presenza può estendere la fascia. Risparmio estivo aumenta l’obiettivo di 1 °C con free cooling abilitato, aria esterna di almeno 18 °C e almeno 2 °C più fresca, con umidità assoluta non superiore a quella interna.
+- Un cambio esterno di modalità o obiettivo rilevato da Home Assistant, fuori dalle conferme attese, sospende la gestione per 60 minuti configurabili e revoca l’arresto automatico per quel ciclo. Un telecomando senza ritorno di stato non è rilevabile.
+- Controllare Stato split. Dopo un errore o mancata conferma verificare l’apparecchio prima di riabilitare. I comandi dipendono dalla disponibilità di Home Assistant e dei dispositivi.

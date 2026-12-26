@@ -98,6 +98,12 @@ class Supervisor:
             if not self.occupied:
                 v["presence"] = "Dato assente"
         units = states("climates")
+        if (
+            not h.single
+            and o.get("split")
+            and o["split"] not in (o.get("climates") or [])
+        ):
+            units.append(h.hass.states.get(o["split"]))
         acts = {x.attributes.get("hvac_action") for x in units if valid(x)}
         self.active = bool(acts & {"heating", "cooling", "drying", "preheating"})
         v["hvac"] = (
@@ -109,6 +115,26 @@ class Supervisor:
             if acts and None not in acts
             else "Azione ignota"
         )
+        estimated = False
+        for unit in units:
+            if not valid(unit) or unit.attributes.get("hvac_action") is not None:
+                continue
+            t = number(unit.attributes.get("current_temperature"))
+            target = number(unit.attributes.get("temperature"))
+            if (
+                t is not None
+                and target is not None
+                and (
+                    (unit.state == "heat" and t < target - 0.5)
+                    or (unit.state == "cool" and t > target + 0.5)
+                )
+            ):
+                estimated = True
+        if not self.active and estimated:
+            self.active = True
+            v["hvac"] = "Richiesta stimata"
+        elif units and all(valid(u) and u.state == "off" for u in units):
+            v["hvac"] = "Spenta"
         if any(not valid(x) for x in units):
             self.alerts["hvac"] = "Climatizzatore non disponibile"
         ppm = measure("carbon", ("ppm",))

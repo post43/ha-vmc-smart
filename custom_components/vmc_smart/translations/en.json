@@ -65,12 +65,16 @@
           "filter_hours": "Filter interval (run hours, 0 disables)",
           "local": "Persistent notifications",
           "economy": "Limit climatic demand during active HVAC",
-          "phone": "Mobile notifications (none disables)"
+          "phone": "Mobile notifications (none disables)",
+          "split": "Single controllable split • separate consent"
         }
       }
     },
     "error": {
       "phone": "Select an available mobile_app service or none."
+    },
+    "abort": {
+      "split_used": "Split already assigned to another zone."
     }
   }
 }
