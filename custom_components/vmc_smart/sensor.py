@@ -6,6 +6,8 @@ from .smart import FIELDS
 
 S = {
     **READINGS,
+    "ac_period": ("Fascia split", None),
+    "ac_goal": ("Obiettivo split", "°C"),
     "status": ("Stato", None),
     "climate": ("Richiesta climatica", None),
     "season_now": ("Stagione attiva", None),

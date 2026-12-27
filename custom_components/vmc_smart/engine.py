@@ -172,3 +172,31 @@ def weekly(p, now):
         if back == 1 and a > b and t < b:
             return True
     return False
+
+
+SPLIT_PROFILES = ["Sincronizzata", "Continua 24h", "Ridotta fuori fascia"]
+
+
+def split_period(p, now, occupied):
+    if p["ac_profile"] == SPLIT_PROFILES[1]:
+        return "Continua 24h"
+    if weekly(p, now):
+        return "In fascia"
+    if occupied:
+        return "Presenza"
+    seconds = now.hour * 3600 + now.minute * 60 + now.second
+    for offset in (0, 1):
+        day = (now.weekday() + offset) % 7
+        if not p.get(f"weekday{day}", True):
+            continue
+        suffix = str(day) if p.get("custom_week") else ""
+        start = p["start" + suffix]
+        if start == p["end" + suffix]:
+            start = "00:00:00"
+        parts = [int(x) for x in start.split(":")]
+        opening = sum(x * factor for x, factor in zip(parts, (3600, 60, 1)))
+        if 0 < offset * 86400 + opening - seconds <= 60 * p["ac_lead"]:
+            return "Anticipo"
+    if p["ac_profile"] == SPLIT_PROFILES[2]:
+        return "Ridotta"
+    return "Fuori fascia"

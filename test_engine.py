@@ -46,3 +46,20 @@ assert e["extract_plan"](one, at) == (1,)
 assert e["demand_step"](one, {"t0": 26, "h0": 61}, 0) == 4
 one.update(mode="Intermittente", cycle_start=at.timestamp() - 720)
 assert e["extract_plan"](one, at) == (0,)
+
+# Daily, overnight and disabled-day split schedules.
+period = e["split_period"]
+sync, continuous, reduced = e["SPLIT_PROFILES"]
+zone = {"start": "08:00:00", "end": "18:00:00", "ac_profile": sync, "ac_lead": 30}
+assert period(zone, datetime(2026, 12, 21, 7, 29), False) == "Fuori fascia"
+assert period(zone, datetime(2026, 12, 21, 7, 30), False) == "Anticipo"
+assert period(zone, datetime(2026, 12, 21, 8), False) == "In fascia"
+zone.update(ac_profile=reduced, weekday0=False)
+assert period(zone, datetime(2026, 12, 21, 7, 30), False) == "Ridotta"
+assert period(zone, datetime(2026, 12, 21, 10), True) == "Presenza"
+zone.update(start="00:15:00", weekday0=True)
+assert period(zone, datetime(2026, 12, 20, 23, 45), False) == "Anticipo"
+zone.update(start="22:00:00", end="06:00:00")
+assert period(zone, datetime(2026, 12, 21, 3), False) == "In fascia"
+zone.update(ac_profile=continuous, weekday0=False)
+assert period(zone, datetime(2026, 12, 21, 16), False) == "Continua 24h"

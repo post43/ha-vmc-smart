@@ -1,6 +1,6 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 3.6.1
+# VMC Smart 3.7.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -105,3 +105,13 @@ Oltre 3 °C di differenza assoluta (soglia regolabile) viene segnalata un’anom
 ## Icona della plancia
 
 Con VMC Smart Card 1.6.1 caricata, scegli `vmcsmart:fan` come icona della plancia in Impostazioni → Plance. Come alternativa sempre disponibile usa `mdi:fan`.
+
+## Orari dello split • 3.7.0
+
+Nelle zone a doppio flusso in Automatica o ACH, Profilo split sceglie quando regolare la temperatura. I permessi di controllo, la pausa manuale e le protezioni restano attivi. La programmazione delle ventole resta indipendente.
+
+- Sincronizzata (predefinita) segue la settimana VMC. A fine fascia può spegnere lo split solo con permesso di arresto e se avviato dalla VMC.
+- Continua 24h mantiene gli obiettivi ordinari tutti i giorni. La presenza non è richiesta.
+- Ridotta fuori fascia usa 17 °C in inverno e 29 °C in estate, modificabili. Il valore invernale non può superare quello ordinario e il valore estivo non può scendere sotto quello ordinario. La gestione rimane attiva anche nei giorni esclusi dal programma.
+
+Anticipo split (0–180 minuti, inizialmente 0) estende gli obiettivi ordinari prima dell’apertura nei profili Sincronizzata e Ridotta. Se abilitata, la presenza estende la fascia ordinaria. Fascia split indica il periodo previsto, Obiettivo split il valore richiesto quando la regolazione è applicabile. Stato split mostra eventuali sospensioni. Il raggiungimento della temperatura entro l’apertura dipende dall’impianto.

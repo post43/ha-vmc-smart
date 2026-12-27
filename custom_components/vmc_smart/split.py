@@ -5,7 +5,7 @@ import logging
 
 from homeassistant.exceptions import HomeAssistantError
 
-from .engine import number, weekly
+from .engine import SPLIT_PROFILES, number, split_period
 from .probes import SETTINGS as PROBE_SETTINGS
 
 LOG = logging.getLogger(__name__)
@@ -19,6 +19,9 @@ SWITCHES = {
 }
 SETTINGS = {
     **PROBE_SETTINGS,
+    "ac_lead": ("Anticipo split", 0, 180, 5, 0, "min"),
+    "ac_low": ("Inverno fuori fascia", 16, 30, 1, 17, "°C"),
+    "ac_high": ("Estate fuori fascia", 16, 30, 1, 29, "°C"),
     "ac_heat": ("Obiettivo inverno", 16, 30, 1, 21, "°C"),
     "ac_cool": ("Obiettivo estate", 16, 30, 1, 26, "°C"),
     "ac_hold": ("Pausa manuale", 5, 720, 5, 60, "min"),
@@ -26,6 +29,7 @@ SETTINGS = {
 
 
 def init(p):
+    p.setdefault("ac_profile", SPLIT_PROFILES[0])
     for k in SWITCHES:
         p.setdefault(k, False)
     for k, spec in SETTINGS.items():
@@ -102,6 +106,10 @@ class Split:
     async def step(self, now):
         h = self.h
         p, v = h.p, h.values
+        period = v["ac_period"] = split_period(
+            p, now, p["ac_presence"] and h.smart.occupied
+        )
+        v["ac_goal"] = None
         eid = h.entry.options.get("split")
         stamp = now.timestamp()
         if p.get("ac_bound") != eid:
@@ -150,17 +158,23 @@ class Split:
         if mode not in ("off", "cool", "heat"):
             return "Modalità manuale protetta"
         if (
-            p["ac_presence"]
+            period in ("Ridotta", "Fuori fascia", "Presenza")
+            and p["ac_presence"]
             and h.entry.options.get("occupancy")
             and v["presence"] == "Dato assente"
         ):
             return "Presenza non disponibile"
-        occupied = p["ac_presence"] and h.smart.occupied
-        active = weekly(p, now) or occupied
+        active = period != "Fuori fascia"
         season = "cool" if v["season_now"] == "Estate" else "heat"
         if mode not in ("off", season):
             return "Modalità diversa dalla stagione"
         desired = p["ac_" + season]
+        if period == "Ridotta":
+            desired = (
+                min(desired, p["ac_low"])
+                if season == "heat"
+                else max(desired, p["ac_high"])
+            )
         temp = v.get("t0")
         limit = stamp - p.get("ac_last", 0) < 300
         args = {"entity_id": eid}
@@ -182,7 +196,8 @@ class Split:
             if attr.get("temperature_unit", "°C") != "°C":
                 return "Richiesti gradi Celsius"
             free = (
-                p["ac_free"]
+                period != "Ridotta"
+                and p["ac_free"]
                 and v.get("outside_ready")
                 and p["cool"]
                 and season == "cool"
@@ -196,6 +211,7 @@ class Split:
                 desired += 1
             if not attr.get("min_temp", 16) <= desired <= attr.get("max_temp", 30):
                 return "Setpoint fuori intervallo"
+            v["ac_goal"] = desired
             if mode == "off":
                 if not p["ac_start"]:
                     return "Avvio non consentito"
