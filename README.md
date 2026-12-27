@@ -1,6 +1,6 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 3.11.0
+# VMC Smart 3.12.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -93,7 +93,7 @@ Solo per zone a doppio flusso. In Configura scegli un singolo split comandabile 
 
 - Avvio richiede anche Setpoint. In Automatica o ACH, con conferma software VMC, in fascia e con scarto di almeno 0,5 °C dalla sonda interna, avvia heat in inverno o cool in estate. Regola il setpoint dopo la conferma della modalità.
 - Setpoint può modificare anche uno split già acceso nella modalità stagionale. Le altre modalità restano invariate.
-- Arresto fuori fascia solo se avviato dalla VMC e ancora sotto il suo controllo. Passare in Monitor o disabilitare il controllo lascia lo split nello stato corrente.
+- Per impostazione predefinita, arresto fuori fascia solo se avviato dalla VMC e ancora sotto il suo controllo. Passare in Monitor o disabilitare il controllo lascia lo split nello stato corrente.
 - Presenza può estendere la fascia. Risparmio estivo aumenta l’obiettivo di 1 °C con free cooling abilitato, aria esterna di almeno 18 °C e almeno 2 °C più fresca, con umidità assoluta non superiore a quella interna.
 - Un cambio esterno di modalità o obiettivo rilevato da Home Assistant, fuori dalle conferme attese, sospende la gestione per 60 minuti configurabili e revoca l’arresto automatico per quel ciclo. Un telecomando senza ritorno di stato non è rilevabile.
 - Controllare Stato split. Dopo un errore o mancata conferma verificare l’apparecchio prima di riabilitare. I comandi dipendono dalla disponibilità di Home Assistant e dei dispositivi.
@@ -122,7 +122,7 @@ Con VMC Smart Card 1.6.1 caricata, scegli `vmcsmart:fan` come icona della planci
 
 Nelle zone a doppio flusso in Automatica o ACH, Profilo split sceglie quando regolare la temperatura. I permessi di controllo, la pausa manuale e le protezioni restano attivi. La programmazione delle ventole resta indipendente.
 
-- Sincronizzata (predefinita) segue la settimana VMC. A fine fascia può spegnere lo split solo con permesso di arresto e se avviato dalla VMC.
+- Sincronizzata (predefinita) segue la settimana VMC. Per impostazione predefinita a fine fascia può spegnere lo split solo con permesso di arresto e se avviato dalla VMC.
 - Continua 24h mantiene gli obiettivi ordinari tutti i giorni. La presenza non è richiesta.
 - Ridotta fuori fascia usa 17 °C in inverno e 29 °C in estate, modificabili. Il valore invernale non può superare quello ordinario e il valore estivo non può scendere sotto quello ordinario. La gestione rimane attiva anche nei giorni esclusi dal programma.
 
@@ -133,3 +133,7 @@ Anticipo split (0–180 minuti, inizialmente 0) estende gli obiettivi ordinari p
 Nel dispositivo VMC a doppio flusso attiva **Termostato virtuale split** per consentire anche lo spegnimento a temperatura raggiunta con margine. Di default è spento. **Isteresi split** regola il margine per lato da 0,3 a 3 °C. Con obiettivo 21 °C e margine 0,5 °C in inverno avvia a 20,5 °C o meno e spegne a 21,5 °C o più. In estate le soglie sono invertite. Fra le soglie mantiene lo stato e continua a regolare il setpoint se autorizzato.
 
 Si usa la temperatura interna elaborata da VMC Smart. In fascia attiva il termostato può spegnere anche uno split già acceso nella modalità stagionale dopo la pausa manuale. Abilita Controllo split, Avvio split, Arresto split e Setpoint split per il ciclo completo. Restano validi gli orari, i blocchi di Clima Smart sugli avvii, la verifica delle sonde e i 5 minuti fra comandi di accensione e spegnimento. Fuori fascia restano le regole del profilo. Disattivando il termostato torna la logica precedente senza forzare la riaccensione.
+
+## Forza spegnimento fuori fascia
+
+Con VMC Smart 3.12.0 e VMC Smart Card 1.9.0 apri **Clima → Termostato virtuale → Forza spegnimento fuori fascia**. L’opzione è spenta di default. Con profilo Sincronizzata, controllo automatico, termostato virtuale e arresto attivi, la VMC può spegnere lo split anche se avviato da altri. Se è già fuori fascia, può spegnerlo subito. Restano valide la pausa manuale, la protezione di 5 minuti tra comandi, le modalità protette e la verifica della stagione. La presenza autorizzata e l’anticipo estendono la fascia. Continua 24h e Ridotta mantengono le rispettive regole. Disattivare la forzatura non riaccende lo split.
