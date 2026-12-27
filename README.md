@@ -1,6 +1,6 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 3.10.0
+# VMC Smart 3.11.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -128,3 +128,8 @@ Nelle zone a doppio flusso in Automatica o ACH, Profilo split sceglie quando reg
 
 Anticipo split (0–180 minuti, inizialmente 0) estende gli obiettivi ordinari prima dell’apertura nei profili Sincronizzata e Ridotta. Se abilitata, la presenza estende la fascia ordinaria. Fascia split indica il periodo previsto, Obiettivo split il valore richiesto quando la regolazione è applicabile. Stato split mostra eventuali sospensioni. Il raggiungimento della temperatura entro l’apertura dipende dall’impianto.
 
+## Termostato virtuale split • 3.11.0
+
+Nel dispositivo VMC a doppio flusso attiva **Termostato virtuale split** per consentire anche lo spegnimento a temperatura raggiunta con margine. Di default è spento. **Isteresi split** regola il margine per lato da 0,3 a 3 °C. Con obiettivo 21 °C e margine 0,5 °C in inverno avvia a 20,5 °C o meno e spegne a 21,5 °C o più. In estate le soglie sono invertite. Fra le soglie mantiene lo stato e continua a regolare il setpoint se autorizzato.
+
+Si usa la temperatura interna elaborata da VMC Smart. In fascia attiva il termostato può spegnere anche uno split già acceso nella modalità stagionale dopo la pausa manuale. Abilita Controllo split, Avvio split, Arresto split e Setpoint split per il ciclo completo. Restano validi gli orari, i blocchi di Clima Smart sugli avvii, la verifica delle sonde e i 5 minuti fra comandi di accensione e spegnimento. Fuori fascia restano le regole del profilo. Disattivando il termostato torna la logica precedente senza forzare la riaccensione.
