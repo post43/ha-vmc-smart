@@ -1,6 +1,6 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 3.9.0
+# VMC Smart 3.10.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -110,7 +110,9 @@ Nelle zone a doppio flusso il sensore Temperatura interno diventa la stima combi
 
 Il peso dell’aspirazione è 10% a ventola ferma o incerta, 30% in avvio e 60% dopo 3 minuti consecutivi di funzionamento segnalato. Il tempo si azzera al riavvio. I pesi e la stabilizzazione si regolano in Clima. Sono ipotesi iniziali, il flusso è dedotto dagli stati software. La temperatura di immissione resta quella del condotto. Fino alla stabilizzazione dell’immissione restano sospesi l’aumento di ventilazione per ragioni climatiche e il risparmio estivo dello split.
 
-Oltre 3 °C di differenza assoluta (soglia regolabile) viene segnalata un’anomalia. Restano sospesi avvio e regolazione automatica dello split e intensificazione climatica fino al rientro. Restano validi il programma di ricambio e l’eventuale arresto autorizzato a fine fascia. La stima rimane visibile.
+Con aspirazione ferma o in avvio e scarto oltre soglia si usa solo lo split. A flusso stabile la VMC usa i pesi configurati durante la verifica. Dopo 10 minuti continuativi oltre soglia (entrambi regolabili) segnala lo scarto e usa la sola aspirazione stabile. Se lo scarto residuo supera il doppio della soglia, la regolazione termica viene sospesa subito a flusso stabile. Il ricambio programmato e gli arresti autorizzati restano disponibili.
+
+La VMC apprende lo scarto tipico split meno aspirazione per modalità dopo almeno sei letture a distanza di cinque minuti, entro soglia e a flusso stabile. La mediana delle ultime 24 letture, limitata a ±1,5 °C e a metà soglia, serve solo per verificare lo scarto. Le temperature misurate restano invariate. Se manca la lettura dello split configurato e il condotto non è stabile, la regolazione attende il flusso stabile.
 
 ## Icona della plancia
 
@@ -125,3 +127,4 @@ Nelle zone a doppio flusso in Automatica o ACH, Profilo split sceglie quando reg
 - Ridotta fuori fascia usa 17 °C in inverno e 29 °C in estate, modificabili. Il valore invernale non può superare quello ordinario e il valore estivo non può scendere sotto quello ordinario. La gestione rimane attiva anche nei giorni esclusi dal programma.
 
 Anticipo split (0–180 minuti, inizialmente 0) estende gli obiettivi ordinari prima dell’apertura nei profili Sincronizzata e Ridotta. Se abilitata, la presenza estende la fascia ordinaria. Fascia split indica il periodo previsto, Obiettivo split il valore richiesto quando la regolazione è applicabile. Stato split mostra eventuali sospensioni. Il raggiungimento della temperatura entro l’apertura dipende dall’impianto.
+
