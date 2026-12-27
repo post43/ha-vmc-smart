@@ -10,6 +10,7 @@ from .probes import SETTINGS as PROBE_SETTINGS
 
 LOG = logging.getLogger(__name__)
 SWITCHES = {
+    "ac_force_stop": "Forza spegnimento fuori fascia",
     "ac_thermostat": "Termostato virtuale split",
     "ac_enabled": "Controllo split",
     "ac_start": "Avvio split",
@@ -189,9 +190,13 @@ class Split:
         if not active:
             if mode == "off":
                 return "Fuori fascia"
-            if not (p["ac_stop"] and p.get("ac_owner")):
+            force = (p.get("ac_force_stop", False) and p.get("ac_thermostat", False)
+                     and p["ac_profile"] == SPLIT_PROFILES[0])
+            if not p["ac_stop"] or not (p.get("ac_owner") or force):
                 return ("Fuori fascia • arresto disabilitato" if not p["ac_stop"]
                         else "Fuori fascia • split non in gestione VMC")
+            if force and "off" not in attr.get("hvac_modes", []):
+                return "Fuori fascia • spegnimento non supportato"
             action = "set_hvac_mode"
             args["hvac_mode"] = "off"
             expected = ["off", None]
