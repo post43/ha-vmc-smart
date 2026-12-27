@@ -10,6 +10,7 @@ from .probes import SETTINGS as PROBE_SETTINGS
 
 LOG = logging.getLogger(__name__)
 SWITCHES = {
+    "ac_thermostat": "Termostato virtuale split",
     "ac_enabled": "Controllo split",
     "ac_start": "Avvio split",
     "ac_stop": "Arresto split",
@@ -19,6 +20,7 @@ SWITCHES = {
 }
 SETTINGS = {
     **PROBE_SETTINGS,
+    "ac_band": ("Isteresi split", 0.3, 3, 0.1, 0.5, "°C"),
     "ac_lead": ("Anticipo split", 0, 180, 5, 0, "min"),
     "ac_low": ("Inverno fuori fascia", 16, 30, 1, 17, "°C"),
     "ac_high": ("Estate fuori fascia", 16, 30, 1, 29, "°C"),
@@ -219,14 +221,24 @@ class Split:
             if not attr.get("min_temp", 16) <= desired <= attr.get("max_temp", 30):
                 return "Setpoint fuori intervallo"
             v["ac_goal"] = desired
-            if mode == "off" or managed_auto:
+            virtual = p.get("ac_thermostat", False)
+            band = p.get("ac_band", 0.5) if virtual else 0.5
+            # A positive demand calls for heat in winter or cooling in summer.
+            demand = round(desired - temp if season == "heat" else temp - desired, 4)
+            if virtual and mode == season and demand <= -band and p["ac_stop"]:
+                if "off" not in attr.get("hvac_modes", []):
+                    return "Termostato • spegnimento non supportato"
+                action = "set_hvac_mode"
+                args["hvac_mode"] = "off"
+                expected = ["off", None]
+            elif mode == "off" or managed_auto:
                 if not p["ac_start"]:
                     return "Avvio non consentito"
                 if not p["ac_set"]:
                     return "Avvio richiede permesso setpoint"
-                if (season == "heat" and temp > desired - 0.5) or (
-                    season == "cool" and temp < desired + 0.5
-                ):
+                if demand < band:
+                    if virtual:
+                        return "Termostato • in attesa di richiesta"
                     return "Temperatura in fascia"
                 action = "set_hvac_mode"
                 args["hvac_mode"] = season
@@ -263,5 +275,3 @@ class Split:
             h.hass.services.async_call("climate", action, args, blocking=True), 12
         )
         return "Attesa conferma split"
-
-
