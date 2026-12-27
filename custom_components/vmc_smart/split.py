@@ -158,7 +158,10 @@ class Split:
         if not self.ready:
             self.ready = True
             return "Sincronizzazione split"
-        if mode not in ("off", "cool", "heat"):
+        request = h.hass.data.get("clima_smart_advice", {}).get(eid, {})
+        managed_auto = (mode == "auto" and stamp < request.get("expires", 0)
+                        and request.get("manage_auto") and p["ac_start"] and p["ac_set"])
+        if mode not in ("off", "cool", "heat") and not managed_auto:
             return "Modalità manuale protetta"
         if (
             period in ("Ridotta", "Fuori fascia", "Presenza")
@@ -169,7 +172,7 @@ class Split:
             return "Presenza non disponibile"
         active = period != "Fuori fascia"
         season = "cool" if v["season_now"] == "Estate" else "heat"
-        if mode not in ("off", season):
+        if mode not in ("off", season) and not managed_auto:
             return "Modalità diversa dalla stagione"
         desired = p["ac_" + season]
         if period == "Ridotta":
@@ -215,7 +218,7 @@ class Split:
             if not attr.get("min_temp", 16) <= desired <= attr.get("max_temp", 30):
                 return "Setpoint fuori intervallo"
             v["ac_goal"] = desired
-            if mode == "off":
+            if mode == "off" or managed_auto:
                 if not p["ac_start"]:
                     return "Avvio non consentito"
                 if not p["ac_set"]:
@@ -241,7 +244,7 @@ class Split:
                 if p.get("ac_just_started"):
                     limit = False
         request = h.hass.data.get("clima_smart_advice", {}).get(eid, {})
-        if stamp < request.get("expires", 0) and mode == "off":
+        if stamp < request.get("expires", 0) and (mode == "off" or managed_auto):
             if request.get("blocked"):
                 return "Clima Smart • verifica unità esterna"
             if request.get("reduce"):
@@ -252,9 +255,9 @@ class Split:
             return "Aggiornamento split"
         p["ac_pending"] = [*expected, stamp]
         p["ac_last"] = stamp
-        p["ac_just_started"] = action == "set_hvac_mode" and mode == "off"
+        p["ac_just_started"] = action == "set_hvac_mode" and (mode == "off" or managed_auto)
         if action == "set_hvac_mode":
-            p["ac_owner"] = mode == "off"
+            p["ac_owner"] = mode == "off" or bool(managed_auto)
         await asyncio.wait_for(
             h.hass.services.async_call("climate", action, args, blocking=True), 12
         )
