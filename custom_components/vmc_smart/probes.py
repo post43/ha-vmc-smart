@@ -1,8 +1,11 @@
 """Air temperatures in Celsius. Humidity calculations stay with the duct probes."""
 
+from statistics import median
+
 from .engine import number
 
 SETTINGS = {
+    "gap_delay": ("Conferma scostamento", 1, 60, 1, 10, "min"),
     "weight_idle": ("Peso aspirazione ferma", 0, 100, 1, 10, "%"),
     "weight_warm": ("Peso aspirazione avvio", 0, 100, 1, 30, "%"),
     "weight_run": ("Peso aspirazione stabile", 0, 100, 1, 60, "%"),
@@ -10,6 +13,8 @@ SETTINGS = {
     "gap_limit": ("Soglia scostamento", 0.5, 15, 0.5, 3, "°C"),
 }
 READINGS = {
+    "probe_offset": ("Scarto tipico split meno aspirazione", "°C"),
+    "gap_residual": ("Scostamento residuo", "°C"),
     "duct": ("Temperatura aspirazione", "°C"),
     "ac_probe": ("Temperatura split", "°C"),
     "gap": ("Scostamento sonde", "°C"),
@@ -35,8 +40,13 @@ def indoor(value):
 class Probes:
     def __init__(self):
         self.started = [None, None]
+        self.last = self.since = self.context = None
 
     def sample(self, p, v, stamp, split):
+        if self.last is None or not 0 <= stamp - self.last <= 90:
+            self.started = [None, None]
+            self.since = None
+        self.last = stamp
         stable = []
         for j in (0, 1):
             if not v[f"level{j}"]:
@@ -59,31 +69,64 @@ class Probes:
         )
         duct = v["duct"] = indoor(v["t0"])
         ac = v["ac_probe"] = split_temp(split)
-        v["gap"] = None
-        v["conflict"] = False
-        if duct is None:
-            v["t0"] = ac
-            v["weight"] = 0 if ac is not None else None
-            v["inside_quality"] = "Solo split" if ac is not None else "Sonde assenti"
-        elif ac is None:
-            v["weight"] = 100
-            v["inside_quality"] = (
-                "Solo aspirazione"
-                if stable[0]
-                else "Solo condotto • attendibilità ridotta"
-            )
+        v.update(gap=None, conflict=False, probe_alert=False,
+                 probe_offset=None, gap_residual=None)
+        if duct is None or ac is None:
+            self.since = None
+            if ac is not None:
+                v.update(t0=ac, weight=0, inside_quality="Solo split")
+            elif duct is None:
+                v.update(t0=None, weight=None, inside_quality="Sonde assenti")
+            elif not stable[0] and (split is not None or v.get("split_configured")):
+                v.update(t0=None, weight=None, inside_quality="Attesa aspirazione stabile")
+            else:
+                v.update(t0=duct, weight=100, inside_quality="Solo aspirazione" if stable[0]
+                         else "Solo condotto • attendibilità ridotta")
+            return
+
+        phase = "run" if stable[0] else "warm" if v["level0"] else "idle"
+        weight = p["weight_" + phase]
+        quality = {"run": "Flusso stabile", "warm": "In stabilizzazione",
+                   "idle": "Estrazione ferma o incerta"}[phase]
+        delta = ac - duct
+        v["gap"] = round(abs(delta), 3)
+        limit = p["gap_limit"]
+        delay = p.get("gap_delay", 10) * 60
+        if not stable[0]:
+            self.since = None
+            if abs(delta) > limit:
+                weight, quality = 0, quality + " • solo split"
         else:
-            gap = v["gap"] = round(abs(duct - ac), 3)
-            v["conflict"] = gap > p["gap_limit"]
-            phase = "run" if stable[0] else "warm" if v["level0"] else "idle"
-            w = v["weight"] = p["weight_" + phase]
-            v["t0"] = round((duct * w + ac * (100 - w)) / 100, 2)
-            v["inside_quality"] = (
-                "Scostamento elevato"
-                if v["conflict"]
-                else {
-                    "run": "Flusso stabile",
-                    "warm": "In stabilizzazione",
-                    "idle": "Estrazione ferma o incerta",
-                }[phase]
-            )
+            binding = [getattr(split, "entity_id", ""), p.get("binding_revision", 0)]
+            mode = split.state if split.state in ("heat", "cool") else "other"
+            context = (binding, mode, limit, delay)
+            if self.context != context:
+                self.context, self.since = context, None
+            if p.get("probe_binding") != binding:
+                p.update(probe_binding=binding, probe_history={})
+            history = p.setdefault("probe_history", {}).setdefault(mode, [])
+            history[:] = [row for row in history if 0 <= stamp - row[0] <= 86400]
+            cap = min(1.5, limit / 2)
+            offset = 0
+            if len(history) >= 6:
+                offset = max(-cap, min(cap, median(row[1] for row in history)))
+                v["probe_offset"] = round(offset, 3)
+            residual = v["gap_residual"] = round(abs(delta - offset), 3)
+            if residual <= limit:
+                self.since = None
+                if abs(delta) <= limit and (not history or stamp - history[-1][0] >= 300):
+                    history.append([stamp, round(delta, 3)])
+                    del history[:-24]
+            else:
+                if self.since is None:
+                    self.since = stamp
+                v["probe_alert"] = stamp - self.since >= delay
+                if residual > 2 * limit:
+                    v["conflict"] = True
+                    quality = "Scarto estremo • regolazione sospesa"
+                elif v["probe_alert"]:
+                    weight, quality = 100, "Scarto confermato • solo aspirazione"
+                else:
+                    quality = "Scostamento in verifica"
+        v.update(weight=weight, inside_quality=quality,
+                 t0=round((duct * weight + ac * (100 - weight)) / 100, 2))
