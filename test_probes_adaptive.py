@@ -95,6 +95,39 @@ class TestProbes(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await run("off", 19))
         self.assertIsNone(await run("heat", 23, ac_thermostat=False))
 
+    async def test_force_stop(self):
+        eid = self.ac.entity_id
+        now = datetime(2026, 12, 28, 22)
+        self.assertFalse(self.p["ac_force_stop"])
+        self.ac.attributes.update(temperature=21, hvac_modes=["heat","cool","off"])
+        call = AsyncMock()
+        hass = NS(states={eid: self.ac}, services=NS(async_call=call), data={})
+        hub = NS(hass=hass, p=self.p, entry=NS(options={"split": eid}),
+                 values=dict(t0=16, status="Conferma software", season_now="Inverno"),
+                 smart=NS(occupied=True))
+        control = Split(hub)
+        control.ready = True
+        initial = dict(self.p, ac_enabled=True, ac_bound=eid, ac_prev=signature(self.ac),
+                       ac_stop=True, ac_set=True, ac_thermostat=True, ac_force_stop=True)
+        for override in [dict(ac_force_stop=False), dict(ac_thermostat=False),
+                         dict(ac_enabled=False), dict(ac_stop=False), dict(ac_presence=True),
+                         dict(ac_profile="Continua 24h"), dict(ac_profile="Ridotta fuori fascia", ac_set=False),
+                         dict(ac_until=now.timestamp()+60), dict(ac_last=now.timestamp()-299),
+                         dict(ac_prev=["off",None]), dict(mode="Monitor")]:
+            self.p.clear()
+            self.p.update(initial | override)
+            await control.step(now)
+            call.assert_not_awaited()
+        self.p.update(initial)
+        await control.step(now.replace(hour=10))
+        call.assert_not_awaited()
+        await control.step(now)
+        call.assert_awaited_once_with("climate", "set_hvac_mode",
+                                      {"entity_id": eid, "hvac_mode": "off"}, blocking=True)
+        self.ac.state = "off"
+        self.assertEqual(await control.step(now), "Fuori fascia")
+        self.assertEqual(call.await_count, 1)
+
     async def test_control(self):
         for t in range(0, 800, 20):
             v = self.read(t)
