@@ -209,6 +209,7 @@ class Hub:
                 None if v[f"q{j}"] is None else 0 if state == "off" else int(n)
             )
         eid = self.entry.options.get("split")
+        v["split_configured"] = bool(eid)
         self.probes.sample(p, v, stamp, self.hass.states.get(eid) if eid else None)
         valid = v["a0"] is not None and v["a1"] is not None and v["t0"] is not None
         if v["conflict"] or not v["outside_ready"]:
@@ -264,8 +265,8 @@ class Hub:
             v[k] = round(p[k], 4)
         v["calibration"] = sum(p[k] > 0 for k in NUM if k.startswith("q"))
         self.smart.sample(now)
-        if v["conflict"]:
-            self.smart.alerts["probes"] = "Scostamento elevato tra aspirazione e split"
+        if v["probe_alert"]:
+            self.smart.alerts["probes"] = "Scostamento persistente • " + v["inside_quality"]
         try:
             target = plan(p, now, self.demand)
             target, v["reason"] = automatic(
@@ -427,3 +428,4 @@ async def async_unload_entry(hass, entry):
 
 async def async_remove_entry(hass, entry):
     await Store(hass, 1, "vmc_smart." + entry.entry_id).async_remove()
+
