@@ -1,6 +1,6 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 3.8.0
+# VMC Smart 3.9.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -11,6 +11,10 @@ Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità
 Clima Smart è facoltativo. Con **Controllo split** attivo VMC Smart conserva la priorità anche fuori fascia. Spegnendo esplicitamente l’interruttore si autorizza Clima Smart a subentrare sullo stesso split, se abilitato. Se era già spento, invia switch.turn_off all’interruttore. Un errore non equivale a una cessione. Riattiva l’interruttore per riprendere la gestione VMC.
 
 Le richieste temporanee di Clima Smart possono rinviare un avvio per potenza o conflitto sul dual. Non spengono uno split in funzione e non modificano la ventilazione.
+
+## Gestione Auto con Clima Smart 0.5.0
+
+Con la gestione condivisa attiva e la nuova opzione Auto abilitata, la VMC può passare dalla modalità auto dello split al caldo o freddo stagionale quando serve. Richiede i permessi di avvio e setpoint, una fascia valida e una richiesta di coordinamento recente. I limiti di potenza e i conflitti di gruppo possono rinviare la transizione. In assenza di Clima Smart, Auto resta protetta.
 
 ## Installazione
 
