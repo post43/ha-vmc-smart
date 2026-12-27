@@ -188,7 +188,8 @@ class Split:
             if mode == "off":
                 return "Fuori fascia"
             if not (p["ac_stop"] and p.get("ac_owner")):
-                return "Fuori fascia • stato mantenuto"
+                return ("Fuori fascia • arresto disabilitato" if not p["ac_stop"]
+                        else "Fuori fascia • split non in gestione VMC")
             action = "set_hvac_mode"
             args["hvac_mode"] = "off"
             expected = ["off", None]
@@ -262,4 +263,5 @@ class Split:
             h.hass.services.async_call("climate", action, args, blocking=True), 12
         )
         return "Attesa conferma split"
+
 
