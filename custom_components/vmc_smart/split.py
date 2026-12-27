@@ -6,6 +6,7 @@ import logging
 from homeassistant.exceptions import HomeAssistantError
 
 from .engine import number, weekly
+from .probes import SETTINGS as PROBE_SETTINGS
 
 LOG = logging.getLogger(__name__)
 SWITCHES = {
@@ -17,6 +18,7 @@ SWITCHES = {
     "ac_free": "Risparmio split",
 }
 SETTINGS = {
+    **PROBE_SETTINGS,
     "ac_heat": ("Obiettivo inverno", 16, 30, 1, 21, "°C"),
     "ac_cool": ("Obiettivo estate", 16, 30, 1, 26, "°C"),
     "ac_hold": ("Pausa manuale", 5, 720, 5, 60, "min"),
@@ -171,6 +173,8 @@ class Split:
             args["hvac_mode"] = "off"
             expected = ["off", None]
         else:
+            if v.get("conflict"):
+                return "Regolazione sospesa • sonde discordanti"
             if temp is None or not -10 < temp < 55:
                 return "Sonda interna assente"
             if season not in attr.get("hvac_modes", []):
@@ -179,6 +183,7 @@ class Split:
                 return "Richiesti gradi Celsius"
             free = (
                 p["ac_free"]
+                and v.get("outside_ready")
                 and p["cool"]
                 and season == "cool"
                 and v.get("t1") is not None

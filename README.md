@@ -1,4 +1,4 @@
-# VMC Smart 3.5.0
+# VMC Smart 3.6.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -91,3 +91,11 @@ Solo per zone a doppio flusso. In Configura scegli un singolo split comandabile 
 In Impostazioni → Dispositivi e servizi → VMC Smart apri il menu ⋮ della voce della zona e scegli Riconfigura. Sostituisci solo le entità interessate. Per ogni flusso sono disponibili ventola, velocità, modalità, temperatura e umidità. Le zone di sola estrazione mostrano solo il primo gruppo. Configura mantiene le opzioni per gli ingressi facoltativi e il climatizzatore.
 
 Prima di scollegare gli attuatori verifica lo stato dei vecchi dispositivi, che non vengono spenti. Una modifica effettiva conserva gli identificativi della zona, gli orari e le tarature, torna in Monitor e annulla Boost e controllo automatico dello split. Controlla che le letture e le tarature corrispondano al nuovo hardware prima di riselezionare il programma e riabilitare lo split.
+
+## Sonde combinate • 3.6.0
+
+Nelle zone a doppio flusso il sensore Temperatura interno diventa la stima combinata dalla data di aggiornamento. Temperatura aspirazione conserva il dato del condotto. La sonda dello split usa current_temperature in °C dello split selezionato nelle opzioni, anche senza permesso di comando. Se una sonda manca viene usata l’altra. In assenza di entrambe la temperatura è sconosciuta. Umidità assoluta e rugiada usano sempre la coppia originale di ogni condotto.
+
+Il peso dell’aspirazione è 10% a ventola ferma o incerta, 30% in avvio e 60% dopo 3 minuti consecutivi di funzionamento segnalato. Il tempo si azzera al riavvio. I pesi e la stabilizzazione si regolano in Clima. Sono ipotesi iniziali, il flusso è dedotto dagli stati software. La temperatura di immissione resta quella del condotto. Fino alla stabilizzazione dell’immissione restano sospesi l’aumento di ventilazione per ragioni climatiche e il risparmio estivo dello split.
+
+Oltre 3 °C di differenza assoluta (soglia regolabile) viene segnalata un’anomalia. Restano sospesi avvio e regolazione automatica dello split e intensificazione climatica fino al rientro. Restano validi il programma di ricambio e l’eventuale arresto autorizzato a fine fascia. La stima rimane visibile.

@@ -1,9 +1,11 @@
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 
 from .entity import Base
+from .probes import READINGS
 from .smart import FIELDS
 
 S = {
+    **READINGS,
     "status": ("Stato", None),
     "climate": ("Richiesta climatica", None),
     "season_now": ("Stagione attiva", None),

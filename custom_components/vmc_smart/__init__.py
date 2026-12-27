@@ -14,6 +14,7 @@ from homeassistant.util import dt
 
 from .engine import EX_NUM, NUM, climate, curve, demand_step, extract_plan, plan
 from .engine import number as parse_number
+from .probes import Probes
 from .smart import Supervisor, automatic
 from .split import Split, reset
 from .split import init as init_split
@@ -39,6 +40,7 @@ class Hub:
         self.smart = Supervisor(self)
         if not self.single:
             self.split = Split(self)
+            self.probes = Probes()
         self.closed = False
         self.misses = 0
 
@@ -206,9 +208,14 @@ class Hub:
             v[f"level{j}"] = (
                 None if v[f"q{j}"] is None else 0 if state == "off" else int(n)
             )
-        valid = v["a0"] is not None and v["a1"] is not None
+        eid = self.entry.options.get("split")
+        self.probes.sample(p, v, stamp, self.hass.states.get(eid) if eid else None)
+        valid = v["a0"] is not None and v["a1"] is not None and v["t0"] is not None
+        if v["conflict"] or not v["outside_ready"]:
+            self.demand = False
+            self.pending = None
         request = False
-        if valid:
+        if valid and not v["conflict"] and v["outside_ready"]:
             delta = v["a0"] - v["a1"]
             i, o = v["t0"], v["t1"]
             request = (v["h0"] > p["rh"] + 3 and delta > 1 and abs(i - o) <= 6) or (
@@ -232,13 +239,14 @@ class Hub:
             if self.demand
             else "Ordinaria"
         )
+        i, o = v["t0"], v["t1"]
         q = v["q1"]
         v["changes"] = round(q / p["volume"], 2) if q is not None else None
         v["power"] = (
             0.0
             if q == 0
             else round(0.34 * q * max(0, i - o), 1)
-            if valid and q is not None
+            if i is not None and o is not None and q is not None
             else None
         )
         if p.get("date") != now.date().isoformat():
@@ -256,6 +264,8 @@ class Hub:
             v[k] = round(p[k], 4)
         v["calibration"] = sum(p[k] > 0 for k in NUM if k.startswith("q"))
         self.smart.sample(now)
+        if v["conflict"]:
+            self.smart.alerts["probes"] = "Scostamento elevato tra aspirazione e split"
         try:
             target = plan(p, now, self.demand)
             target, v["reason"] = automatic(
