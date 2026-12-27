@@ -253,7 +253,7 @@ class Supervisor:
         messages = {}
         for k, msg in self.alerts.items():
             first = self.errors.setdefault(k, stamp)
-            delay = 0 if k in ("clean", "filter") else 300 if k == "co2" else 120
+            delay = 0 if k in ("clean", "filter", "probes") else 300 if k == "co2" else 120
             if stamp - first >= delay:
                 messages[k] = msg
         v["fault"] = (
@@ -289,3 +289,4 @@ class Supervisor:
                 sent[k] = msg
             except (HomeAssistantError, TimeoutError, ValueError, OSError):
                 _LOG.exception("Notification unavailable for %s", k)
+
