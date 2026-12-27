@@ -1,4 +1,6 @@
-# VMC Smart 3.6.0
+<img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
+
+# VMC Smart 3.6.1
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -99,3 +101,7 @@ Nelle zone a doppio flusso il sensore Temperatura interno diventa la stima combi
 Il peso dell’aspirazione è 10% a ventola ferma o incerta, 30% in avvio e 60% dopo 3 minuti consecutivi di funzionamento segnalato. Il tempo si azzera al riavvio. I pesi e la stabilizzazione si regolano in Clima. Sono ipotesi iniziali, il flusso è dedotto dagli stati software. La temperatura di immissione resta quella del condotto. Fino alla stabilizzazione dell’immissione restano sospesi l’aumento di ventilazione per ragioni climatiche e il risparmio estivo dello split.
 
 Oltre 3 °C di differenza assoluta (soglia regolabile) viene segnalata un’anomalia. Restano sospesi avvio e regolazione automatica dello split e intensificazione climatica fino al rientro. Restano validi il programma di ricambio e l’eventuale arresto autorizzato a fine fascia. La stima rimane visibile.
+
+## Icona della plancia
+
+Con VMC Smart Card 1.6.1 caricata, scegli `vmcsmart:fan` come icona della plancia in Impostazioni → Plance. Come alternativa sempre disponibile usa `mdi:fan`.
