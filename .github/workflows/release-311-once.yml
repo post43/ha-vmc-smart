@@ -1,0 +1,17 @@
+name: Release VMC Smart 3.11.0
+on:
+  push:
+    branches: ['release/v3.11.0-once']
+    paths: ['.github/workflows/release-311-once.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'post43/ha-vmc-smart' && github.event.before == 'd94496d6dfa05a8f70cdb1c386d86db59b97179b'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish v3.11.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v3.11.0 --repo post43/ha-vmc-smart --target d94496d6dfa05a8f70cdb1c386d86db59b97179b --title "VMC Smart 3.11.0" --notes "Termostato virtuale split opzionale, disattivato di default. Isteresi split regolabile da 0,3 a 3 °C per lato. Restano attive le fasce, la pausa manuale e le protezioni di Clima Smart. Aggiornare da HACS e riavviare Home Assistant."
