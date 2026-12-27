@@ -1,0 +1,88 @@
+"""Run with python test_probes_adaptive.py, without a running Home Assistant."""
+import sys
+import unittest
+from datetime import datetime
+from pathlib import Path
+from types import ModuleType, SimpleNamespace as NS
+from unittest.mock import AsyncMock, patch
+
+root = Path(__file__).parent
+src = root / "custom_components" / "vmc_smart"
+pkg = ModuleType("_vmc_test")
+pkg.__path__ = [str(src if src.exists() else root)]
+with patch.dict(sys.modules, {"_vmc_test": pkg, "homeassistant": ModuleType("homeassistant"),
+                              "homeassistant.exceptions": NS(HomeAssistantError=Exception)}):
+    from _vmc_test.probes import Probes
+    from _vmc_test.split import Split, init, signature
+
+
+class TestProbes(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.p = dict(mode="ACH", start="08:00:00", end="18:00:00")
+        init(self.p)
+        self.sensor = Probes()
+        self.ac = NS(entity_id="climate.example", state="heat",
+                     attributes=dict(temperature=25, hvac_modes=["heat", "cool"]))
+
+    def read(self, stamp, duct=21.6667, ac=25, level=1):
+        self.ac.attributes["current_temperature"] = ac
+        v = dict(t0=duct, t1=15, level0=level, level1=1,
+                 status="Conferma software", season_now="Inverno")
+        self.sensor.sample(self.p, v, stamp, self.ac)
+        return v
+
+    def test_timing(self):
+        self.assertEqual(self.read(0, level=0)["t0"], 25)
+        self.assertEqual(self.read(20)["weight"], 0)
+        for t in range(40, 800, 20):
+            self.assertFalse(self.read(t)["probe_alert"])
+        v = self.read(800)
+        self.assertEqual((v["probe_alert"], v["conflict"], v["weight"]), (True, False, 100))
+        self.assertFalse(self.read(820, duct=24)["probe_alert"])
+        self.assertFalse(self.read(1000)["probe_alert"])
+
+    def test_faults(self):
+        self.assertIsNone(self.read(0, ac=None)["t0"])
+        self.assertEqual(self.read(60, duct=None)["t0"], 25)
+        self.assertIsNone(self.read(120, None, None)["t0"])
+        self.assertTrue(self.read(180, 15)["conflict"])
+        self.assertFalse(self.read(200, 15, level=0)["conflict"])
+
+    def test_learning(self):
+        for t in range(0, 1800, 60):
+            self.read(t, 23)
+        self.assertEqual(self.read(1800)["probe_offset"], 1.5)
+        self.ac.state = "cool"
+        self.assertIsNone(self.read(1820)["probe_offset"])
+        self.ac.state = "heat"
+        self.p["binding_revision"] = 1
+        self.assertIsNone(self.read(1840)["probe_offset"])
+
+    async def test_control(self):
+        for t in range(0, 800, 20):
+            v = self.read(t)
+        eid = self.ac.entity_id
+        self.p.update(ac_enabled=True, ac_start=True, ac_set=True, ac_stop=True,
+                      ac_bound=eid, ac_prev=signature(self.ac))
+        call = AsyncMock()
+        hass = NS(states={eid: self.ac}, services=NS(async_call=call), data={})
+        hub = NS(hass=hass, p=self.p, values=v, entry=NS(options={"split": eid}))
+        control = Split(hub)
+        control.ready = True
+        now = datetime(2026, 12, 28, 10)
+        self.assertIn("Fuori fascia", await control.step(now.replace(hour=22)))
+        call.assert_not_awaited()
+        await control.step(now)
+        call.assert_awaited_once_with("climate", "set_temperature",
+                                      {"entity_id": eid, "temperature": 21}, blocking=True)
+        self.ac.state = "off"
+        self.p.update(ac_pending=None, ac_prev=signature(self.ac), ac_last=0)
+        hub.values = self.read(800, 16, 25)
+        self.assertIn("sospesa", await control.step(now))
+        hub.values = self.read(820, 19, 20)
+        await control.step(now)
+        self.assertEqual(call.await_args.args[2]["hvac_mode"], "heat")
+
+
+if __name__ == "__main__":
+    unittest.main()
