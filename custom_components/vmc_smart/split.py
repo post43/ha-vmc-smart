@@ -65,6 +65,8 @@ class Split:
         p = h.p
         if key == "ac_enabled":
             p.pop("ac_error", None)
+            if not val:
+                p["clima_release"] = h.entry.options.get("split")
             device = h.entry.options.get("split")
             if val and (
                 not device or not any(p[k] for k in ("ac_start", "ac_stop", "ac_set"))
@@ -78,6 +80,7 @@ class Split:
                 state = h.hass.states.get(device)
                 if state is None or state.state in ("unknown", "unavailable"):
                     raise HomeAssistantError("Split non disponibile")
+                p["clima_release"] = None
                 p.update(
                     ac_bound=device,
                     ac_prev=signature(state),
@@ -237,6 +240,12 @@ class Split:
                 expected = [season, desired]
                 if p.get("ac_just_started"):
                     limit = False
+        request = h.hass.data.get("clima_smart_advice", {}).get(eid, {})
+        if stamp < request.get("expires", 0) and mode == "off":
+            if request.get("blocked"):
+                return "Clima Smart • verifica unità esterna"
+            if request.get("reduce"):
+                return "Clima Smart • avvio rinviato per potenza"
         if limit:
             return "Intervallo fra comandi"
         if h.hass.states.get(eid) is not state or h.entry.options.get("split") != eid:
@@ -250,3 +259,4 @@ class Split:
             h.hass.services.async_call("climate", action, args, blocking=True), 12
         )
         return "Attesa conferma split"
+
