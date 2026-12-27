@@ -58,6 +58,43 @@ class TestProbes(unittest.IsolatedAsyncioTestCase):
         self.p["binding_revision"] = 1
         self.assertIsNone(self.read(1840)["probe_offset"])
 
+    async def test_virtual(self):
+        eid = self.ac.entity_id
+        now = datetime(2026, 12, 28, 10)
+        self.assertFalse(self.p["ac_thermostat"])
+        self.p.update(ac_enabled=True, ac_start=True, ac_set=True, ac_stop=True,
+                      ac_bound=eid, ac_thermostat=True)
+        self.ac.attributes["hvac_modes"].append("off")
+        call = AsyncMock()
+        hass = NS(states={eid: self.ac}, services=NS(async_call=call), data={})
+        hub = NS(hass=hass, p=self.p, entry=NS(options={"split": eid}))
+        control = Split(hub)
+        control.ready = True
+        async def run(mode, temp, summer=False, **opts):
+            call.reset_mock()
+            self.ac.state = mode
+            self.ac.attributes["temperature"] = 26 if summer else 21
+            self.p.update(ac_prev=signature(self.ac), ac_pending=None, ac_last=0,
+                          ac_until=0, ac_stop=True, ac_owner=False, ac_band=0.5)
+            self.p.update(opts)
+            hub.values = dict(t0=temp, status="Conferma software",
+                              season_now="Estate" if summer else "Inverno")
+            await control.step(now)
+            return call.await_args.args[2]["hvac_mode"] if call.await_count else None
+        self.assertEqual(await run("heat", 21.5), "off")
+        self.assertEqual(await run("off", 20.5), "heat")
+        self.assertIsNone(await run("heat", 21.49))
+        self.assertIsNone(await run("off", 20.51))
+        self.assertIsNone(await run("heat", 21.6, ac_band=1))
+        self.assertIsNone(await run("heat", 23, ac_stop=False))
+        self.assertIsNone(await run("heat", 23, ac_last=now.timestamp()-299))
+        self.assertIsNone(await run("heat", 23, ac_until=now.timestamp()+60))
+        self.assertEqual(await run("cool", 25.5, True), "off")
+        self.assertEqual(await run("off", 26.5, True), "cool")
+        hass.data["clima_smart_advice"] = {eid: dict(expires=now.timestamp()+60, blocked=True)}
+        self.assertIsNone(await run("off", 19))
+        self.assertIsNone(await run("heat", 23, ac_thermostat=False))
+
     async def test_control(self):
         for t in range(0, 800, 20):
             v = self.read(t)
