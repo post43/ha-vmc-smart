@@ -16,6 +16,9 @@ from .engine import EX_NUM, NUM, climate, curve, demand_step, extract_plan, plan
 from .engine import number as parse_number
 from .probes import Probes
 from .renewal import Renewal
+from .profiles import Profiles, FIELDS
+from homeassistant.helpers.service import async_register_admin_service
+import voluptuous as vol
 from homeassistant.exceptions import HomeAssistantError
 from .smart import Supervisor, automatic
 from .split import Split, comfort_enabled, direction, reset
@@ -62,8 +65,11 @@ class Hub:
         self.renewal = Renewal()
         if not self.single:
             init_split(self.p)
+            self.profiles = Profiles(self.p, self.renewal)
         revision = self.sources.get("binding_revision", 0)
         if self.p.get("binding_revision", 0) != revision:
+            if not self.single:
+                self.profiles.disable()
             self.p.update(mode="Monitor", boost=0, binding_revision=revision)
             if not self.single:
                 reset(self.p)
@@ -103,6 +109,9 @@ class Hub:
                 self.misses = 0
                 await self.update()
                 return
+            if not self.single and key in FIELDS and self.profiles.cfg["enabled"]:
+                self.profiles.disable()
+                self.profiles.cfg["rev"] += 1
             if key == "mode" or (key == "boost" and val):
                 self.renewal.stop()
             if self.single and key == "mode":
@@ -205,6 +214,7 @@ class Hub:
         stamp = now.timestamp()
         p = self.p
         v = self.values
+        self.profiles.update(now, lambda eid: getattr(self.hass.states.get(eid),"state",None))
         summer = p["season"] == "Estate" or (
             p["season"] == "Calendario" and 5 <= now.month <= 9
         )
@@ -267,6 +277,8 @@ class Hub:
         )
         i, o = v["t0"], v["t1"]
         v["renewal"] = self.renewal.sample(stamp, p["volume"], v["q1"], v["q0"])
+        if self.profiles.cfg.get("air") and not self.renewal.active:
+            self.profiles.update(now, lambda eid: getattr(self.hass.states.get(eid),"state",None))
         q = v["q1"]
         v["changes"] = round(q / p["volume"], 2) if q is not None else None
         v["power"] = (
@@ -305,6 +317,9 @@ class Hub:
                 self.entry.options,
                 self.single,
             )
+            target = self.profiles.target(stamp, target, self.smart.co2)
+            if self.profiles.cfg.get("active"):
+                v["reason"] = "Profilo • " + next(x["name"] for x in self.profiles.cfg["items"] if x["id"]==self.profiles.cfg["active"])
             if self.renewal.active and target is not None and p["mode"] not in ("Monitor", "Spenta"):
                 target = (10, 10)
                 v["reason"] = "Ricambio rapido"
@@ -407,6 +422,32 @@ class ExtractHub(Hub):
         self.store.async_delay_save(lambda: dict(p), 10)
         for entity in tuple(self.entities):
             entity.async_write_ha_state()
+
+
+async def async_setup(hass, config):
+    async def command(call):
+        data = call.data
+        entry = hass.config_entries.async_get_entry(data["entry_id"])
+        hub = getattr(entry, "runtime_data", None)
+        if not isinstance(hub, Hub) or hub.single or hub.closed:
+            raise HomeAssistantError("VMC doppio flusso non disponibile")
+        async with hub.lock:
+            if hub.closed:
+                raise HomeAssistantError("VMC non disponibile")
+            try:
+                hub.profiles.command(data["action"], data.get("profile",""),
+                                     data.get("items"), data["revision"])
+            except (TypeError, ValueError, KeyError) as err:
+                raise HomeAssistantError(str(err)) from err
+            hub.misses = 0
+            await hub.update()
+            await hub.store.async_save(dict(hub.p))
+    async_register_admin_service(hass, "vmc_smart", "profiles", command, vol.Schema({
+        vol.Required("entry_id"):str, vol.Required("revision"):int,
+        vol.Required("action"):vol.In(["auto","select","disable","save"]),
+        vol.Optional("profile"):str, vol.Optional("items"):list,
+    }))
+    return True
 
 
 async def async_setup_entry(hass, entry):
