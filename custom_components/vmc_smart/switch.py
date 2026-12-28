@@ -9,14 +9,14 @@ from .split import SWITCHES
 
 
 class Toggle(Base, SwitchEntity):
-    _unrecorded_attributes = frozenset({"profiles","profile_entry"})
+    _unrecorded_attributes = frozenset({"profiles","profile_entry","calibrations"})
 
     @property
     def extra_state_attributes(self):
         if self.key == "renewal":
             cfg=self.hub.profiles.cfg
             public={k:deepcopy(cfg[k]) for k in ("enabled","items","active","manual","rev","until","missing") if k in cfg}
-            return dict(self.hub.values.get("renewal",{}), profiles=public, profile_entry=self.hub.entry.entry_id)
+            return dict(self.hub.values.get("renewal",{}), calibrations=deepcopy(self.hub.p["calibrations"]), profiles=public, profile_entry=self.hub.entry.entry_id)
         if self.key == "boost":
             return {"boost_end_epoch": self.hub.p["boost"] if self.is_on else 0}
         return None
