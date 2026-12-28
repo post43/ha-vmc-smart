@@ -1,6 +1,6 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 4.1.0
+# VMC Smart 4.2.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -198,3 +198,9 @@ Nella card 2.3.0 apri **Taratura → Profili di taratura**. Questi profili descr
 - **Salva copia in HA** crea una taratura senza comandare le ventole. Le curve devono essere non decrescenti, considerando anche la stima lineare dei punti a zero. La geometria, i coefficienti K e la presenza del filtro servono alla simulazione. Pressioni temporanee e letture del misuratore non vengono salvate automaticamente.
 - **Applica profilo** aggiorna insieme volume, portata e punti per entrambi i rami. Il programma corrente ricalcola i livelli. Non applicare durante Boost o Ricambio rapido. I profili operativi abilitati devono avere obiettivi ACH compatibili. Il software conserva i valori precedenti in una copia automatica se non sono già disponibili e se c'è spazio.
 - Una modifica diretta alle entità di taratura rende i valori correnti personalizzati. Nessun profilo salvato viene sovrascritto. Le due tarature iniziali e quella attiva non sono eliminabili.
+
+## Taratura unificata · 4.2.0
+
+Usa VMC Smart Card 2.4.0. I profili possono includere il modello di simulazione e l'origine di ciascuna portata. Quelli salvati con versioni precedenti rimangono utilizzabili. La scheda calcola la bozza. Solo l'applicazione esplicita di un profilo salvato modifica la regolazione. L'integrazione valida i dati e controlla che entrambe le curve siano non decrescenti. Le portate simulate, se applicate, influenzano la selezione dei livelli e il tempo di ricambio tanto quanto i punti manuali. Sono ipotesi e non attestano prestazioni reali.
+
+Il modello di prova usa una curva parabolica di pressione statica con velocità relativa s = livello/10. Per ogni ramo individua per bisezione la portata Q alla quale P0 × [s² − (Q/Qlibera)²] uguaglia la somma delle perdite lungo i tratti rettilinei, dei raccordi e del filtro. Il modello considera tubi lisci, raccordi riferiti alla velocità della rispettiva sezione e una perdita filtro proporzionale al quadrato della portata. Non include interazioni tra i rami, perdite dell'involucro o curve reali di regolazione del motore. I coefficienti dell'esempio non sono dati di prova del produttore. Verificare sempre i valori con misure sull'impianto prima di usarli per decisioni sanitarie.
