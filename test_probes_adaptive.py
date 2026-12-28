@@ -128,6 +128,44 @@ class TestProbes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await control.step(now), "Fuori fascia")
         self.assertEqual(call.await_count, 1)
 
+    async def test_resume(self):
+        eid = self.ac.entity_id
+        now = datetime(2026, 12, 28, 22)
+        self.ac.attributes.update(temperature=21, hvac_modes=["heat","off"])
+        p = self.p
+        p.update(ac_bound=eid, ac_enabled=True, ac_thermostat=True, ac_stop=True,
+                 ac_set=True, ac_profile="Ridotta fuori fascia", ac_low=19,
+                 ac_prev=["off",None], ac_last=now.timestamp()-50)
+        call = AsyncMock()
+        hub = NS(hass=NS(states={eid:self.ac}, data={}, services=NS(async_call=call)),
+                 p=p, entry=NS(options={"split":eid}),
+                 values=dict(t0=23, status="Conferma software", season_now="Inverno"))
+        control = Split(hub)
+        control.ready = True
+        self.assertIn("Pausa manuale", await control.step(now))
+        self.assertIn("off → heat", p["ac_pause_reason"])
+        self.assertTrue(control.resume(now.timestamp()))
+        self.assertFalse(control.resume(now.timestamp()))
+        self.assertIn("Intervallo", await control.step(now))
+        call.assert_not_awaited()
+        p["ac_last"] = 0
+        await control.step(now)
+        self.assertEqual(call.await_args.args[2]["hvac_mode"], "off")
+        self.assertFalse(control.resume(now.timestamp()))
+        p.update(ac_pending=["heat",None,now.timestamp()], ac_just_started=True)
+        self.ac.attributes["temperature"] = None
+        await control.step(now)
+        self.ac.attributes["temperature"] = 19
+        hub.values["t0"] = 19
+        self.assertEqual(await control.step(now), "Setpoint confermato")
+        p["ac_low"] = 20
+        self.assertNotIn("Pausa manuale", await control.step(now))
+        self.ac.attributes["temperature"] = 20
+        await control.step(now)
+        self.ac.attributes["temperature"] = 22
+        self.assertIn("Pausa manuale", await control.step(now))
+        self.assertIn("20 → 22", p["ac_pause_reason"])
+
     async def test_control(self):
         for t in range(0, 800, 20):
             v = self.read(t)
