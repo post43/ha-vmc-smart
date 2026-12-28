@@ -1,6 +1,6 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 3.16.0
+# VMC Smart 4.0.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -167,3 +167,16 @@ Nella VMC a doppio flusso lo switch **Ricambio rapido** porta entrambe le ventol
 Il programma rimane selezionato e torna a regolare le ventole alla fine o all'annullamento. Un cambio di programma o un Boost interrompe il ciclo. Monitor lascia le ventole nello stato corrente. Per avviare serve un programma attivo senza Boost. Il ciclo si interrompe anche al riavvio, con dati mancanti, con intervalli oltre 60 secondi o errori dei comandi. Verificare le ventole in caso di anomalie.
 
 La stima integra nel tempo il minore dei due flussi stimati diviso per il volume. Usa le curve configurate o la proporzione lineare nominale. La frazione rinnovata è 1 − exp(−ricambi accumulati). Il calcolo presuppone aria esterna pulita, miscelazione ideale e assenza di nuove emissioni. Il livello riportato non misura la portata. Nessuna certificazione di sicurezza o sanificazione.
+
+## Profili · 4.0.0
+
+Il gestore è facoltativo e inizialmente disattivato. Si applica alla VMC doppio flusso. In VMC Smart Card 2.0.0 un amministratore può scegliere **Profili**, preparare le regole e premere **Usa regole**. Per avviare serve un programma di base diverso da Monitor e Spenta. L'estrattore singolo conserva il funzionamento precedente.
+
+- I sette modelli iniziali non contengono orari né sensori. Verifica i valori prima di attivarli. Sono esempi operativi e non requisiti sanitari.
+- **Attiva** prevale sugli orari fino alla scadenza, a **Usa regole** o alla disattivazione. Durata zero lascia la selezione diretta attiva senza scadenza. **Disattiva** ripristina la configurazione di base. Anche salvare l'elenco, selezionare un programma tradizionale o modificare direttamente un parametro gestito (livelli, ACH, umidità, temperature e programma dello split) disattiva le regole.
+- Fino a 32 profili, 14 fasce locali per profilo, una condizione facoltativa sullo stato di un'entità. Fasce in alternativa fra loro, condizione in aggiunta alle fasce. Le fasce notturne appartengono al giorno di inizio. Ore uguali coprono la giornata. Senza fasce si può usare solo la condizione. Senza entrambe serve un'attivazione esplicita o una sequenza. Verifica ogni 20 secondi circa. Vince la priorità numerica maggiore, a parità il primo in elenco. Una regola scaduta deve tornare falsa prima di ripetersi.
+- A fine durata o fine condizione, il successore è una selezione diretta. Lascia libero il successore per rivalutare le regole. Le catene circolari vengono rifiutate. I dati sconosciuti non contano come fine visita. Annullare un ricambio non avvia il successore.
+- Il profilo Ricambio usa il ciclo al 99% stimato, indipendentemente dal campo durata. Intermittente alterna marcia e pausa, con precedenza a Boost e all'allarme CO₂ configurato. Automatica usa il livello del profilo come livello in fascia. ACH usa il primo livello sufficiente su ciascun ramo. Restano valide le tarature e la correzione di immissione dei programmi esistenti.
+- Lo split richiede il controllo già abilitato e i relativi permessi. **Eredita** conserva la logica ordinaria del programma scelto. **Comfort** e **Ridotta** usano direttamente le temperature indicate nel profilo. **Pausa** sospende i comandi e non ordina lo spegnimento né trasferisce il controllo a Clima Smart. Le protezioni manuali rimangono valide.
+- I dati restano nel salvataggio locale della zona. Il riavvio conserva il profilo e la sua eventuale scadenza, interrompendo un ricambio in corso. La riconfigurazione degli abbinamenti con nuova revisione torna a Monitor. Gli attributi profiles e profile_entry dello switch Ricambio rapido alimentano la card. Le regole sono visibili agli utenti con accesso all'entità. Evita informazioni personali nei nomi.
+- L'azione vmc_smart.profiles controlla la revisione per evitare di sovrascrivere modifiche simultanee. Richiede entry_id e revision (attributi profile_entry e profiles.rev), action uguale ad auto, select, disable o save, profile per select e items completo per save.
