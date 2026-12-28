@@ -58,6 +58,34 @@ async def run():
     try: await select("open")
     except ValueError: pass
     else: raise AssertionError("Monitor")
+    service_cal=register.call_args_list[0].args[3]
+    async def cal(action,**extra):
+        await service_cal(NS(data=dict(entry_id="test",action=action,
+            revision=h.p["calibrations"]["rev"],**extra)))
+    assert h.p["flow"]==590
+    await cal("apply",profile="fa150")
+    assert h.p["flow"]==689 and h.p["volume"]==33
+    assert vmc.calibrations.ach_limits(h.p)[1]==20.8
+    cfg=h.p["calibrations"]
+    values=vmc.calibrations.snapshot(h.p)
+    values["q1_10"]=650
+    item=dict(name="Filtro nuovo",values=values,duct={"ductd1":118.6})
+    before=h.control.await_count
+    await cal("save",item=item)
+    assert h.control.await_count==before and h.p["q1_10"]==0
+    key=h.p["calibrations"]["items"][-1]["id"]
+    await cal("apply",profile=key)
+    h=await boot(json.loads(json.dumps(h.p)))
+    assert h.p["q1_10"]==650 and h.p["calibrations"]["active"]==key
+    try: await cal("delete",profile=key)
+    except ValueError: pass
+    else: raise AssertionError("Delete active")
+    await cal("apply",profile="original")
+    assert h.p["flow"]==590 and h.p["q1_10"]==0
+    await cal("delete",profile=key)
+    await h.change("flow",600)
+    await cal("apply",profile="fa150")
+    assert h.p["calibrations"]["items"][-1]["values"]["flow"]==600
     hass.services.async_call.assert_not_called()
     print("OK hub")
 asyncio.run(run())
