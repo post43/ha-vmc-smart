@@ -1,3 +1,4 @@
+from copy import deepcopy
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt
@@ -8,10 +9,14 @@ from .split import SWITCHES
 
 
 class Toggle(Base, SwitchEntity):
+    _unrecorded_attributes = frozenset({"profiles","profile_entry"})
+
     @property
     def extra_state_attributes(self):
         if self.key == "renewal":
-            return self.hub.values.get("renewal")
+            cfg=self.hub.profiles.cfg
+            public={k:deepcopy(cfg[k]) for k in ("enabled","items","active","manual","rev","until","missing") if k in cfg}
+            return dict(self.hub.values.get("renewal",{}), profiles=public, profile_entry=self.hub.entry.entry_id)
         if self.key == "boost":
             return {"boost_end_epoch": self.hub.p["boost"] if self.is_on else 0}
         return None
