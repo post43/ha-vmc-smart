@@ -53,6 +53,7 @@ def reset(p):
         ac_until=0,
         ac_pending=None,
         ac_prev=None,
+        ac_pause_reason=None,
         ac_owner=False,
         ac_just_started=False,
     )
@@ -93,6 +94,22 @@ class Split:
                 )
             else:
                 reset(p)
+
+    def resume(self, stamp):
+        h = self.h
+        p = h.p
+        eid = h.entry.options.get("split")
+        if (not eid or p.get("ac_bound") != eid or not p.get("ac_enabled")
+                or p.get("ac_pending") or p.get("ac_error")
+                or stamp >= p.get("ac_until", 0)):
+            return False
+        state = h.hass.states.get(eid)
+        if not state or state.state in ("unknown", "unavailable"):
+            raise HomeAssistantError("Split non raggiungibile")
+        if signature(state) != p.get("ac_prev"):
+            raise HomeAssistantError("Stato cambiato. Attendi il prossimo aggiornamento e riprova.")
+        p.update(ac_until=0, ac_pause_reason=None)
+        return True
 
     async def tick(self, now):
         h = self.h
@@ -141,8 +158,24 @@ class Split:
                 reset(p)
                 p["ac_error"] = "Comando non confermato • riabilitare"
                 return p["ac_error"]
-        if cur != p.get("ac_prev"):
+        prev = p.get("ac_prev")
+        # A missing setpoint is not a manual edit. Some devices report
+        # the mode first, followed by the setpoint on the next poll.
+        if prev and mode == prev[0] and mode != "off":
+            if target is None:
+                cur = prev
+            elif prev[1] is None:
+                p["ac_prev"] = cur
+                prev = cur
+        if cur != prev:
+            reason = "Variazione dello split"
+            if prev:
+                if mode != prev[0]:
+                    reason = f"Modalità: {prev[0]} → {mode}"
+                elif target is not None and prev[1] is not None:
+                    reason = f"Temperatura impostata: {prev[1]:g} → {target:g} °C"
             p.update(
+                ac_pause_reason=reason,
                 ac_prev=cur,
                 ac_until=stamp + 60 * p["ac_hold"],
                 ac_owner=False,
