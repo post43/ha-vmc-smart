@@ -10,6 +10,7 @@ from .probes import SETTINGS as PROBE_SETTINGS
 
 LOG = logging.getLogger(__name__)
 SWITCHES = {
+    "ac_comfort": "Auto caldo freddo",
     "ac_force_stop": "Forza spegnimento fuori fascia",
     "ac_thermostat": "Termostato virtuale split",
     "ac_enabled": "Controllo split",
@@ -57,6 +58,54 @@ def reset(p):
         ac_owner=False,
         ac_just_started=False,
     )
+
+
+def comfort_enabled(p):
+    return p.get("ac_comfort") and p.get("ac_thermostat") and p.get("ac_enabled")
+
+
+def bounds(p, period):
+    low, high = p["ac_heat"], p["ac_cool"]
+    if period == "Ridotta":
+        low, high = min(low, p["ac_low"]), max(high, p["ac_high"])
+    return low, high
+
+
+def direction(p, period, mode, temp):
+    if mode in ("heat", "cool"):
+        return mode  # Stop before considering the opposite cycle.
+    if temp is None or period == "Fuori fascia":
+        return None
+    low, high = bounds(p, period)
+    if temp <= low - p["ac_band"]:
+        return "heat"
+    if temp >= high + p["ac_band"]:
+        return "cool"
+    return None
+
+
+def group_guard(hass, eid, season, stamp, request):
+    entries = hass.config_entries.async_entries("clima_smart")
+    configs = [e.options or e.data for e in entries]
+    own = [d for d in configs if d.get("split") == eid]
+    if not own and not request:
+        return None
+    if len(own) != 1 or stamp >= request.get("expires", 0) or request.get("season") != season:
+        return "Auto • attesa coordinamento Clima Smart"
+    group = own[0].get("group")
+    if group:
+        peers = [d for d in configs if d.get("group") == group and d.get("split") != eid]
+        if not peers:
+            return "Auto • gruppo incompleto"
+        for peer in peers:
+            state = hass.states.get(peer.get("split"))
+            if not state or state.state not in ("off", season):
+                return "Auto • conflitto unità esterna"
+        shared = hass.data.get("clima_smart", {})
+        lock = shared.get("lock")
+        if (lock and lock.locked()) or stamp - shared.get("last", 0) < 30:
+            return "Auto • attesa unità esterna"
+    return None
 
 
 class Split:
@@ -147,6 +196,11 @@ class Split:
         mode, target = cur = signature(state)
         if not p["ac_enabled"]:
             return "Controllo disattivato"
+        auto = comfort_enabled(p)
+        if mode in ("heat", "cool"):
+            p.update(ac_cycle=mode, ac_cycle_running=True)
+        elif mode == "off" and p.get("ac_cycle_running"):
+            p.update(ac_cycle_running=False, ac_cycle_end=stamp)
         pending = p.get("ac_pending")
         if pending:
             if mode == pending[0] and (pending[1] is None or target == pending[1]):
@@ -208,6 +262,11 @@ class Split:
             return "Presenza non disponibile"
         active = period != "Fuori fascia"
         season = "cool" if v["season_now"] == "Estate" else "heat"
+        if auto:
+            choice = direction(p, period, mode, v.get("t0"))
+            if choice:
+                season = choice
+                v["season_now"] = "Estate" if choice == "cool" else "Inverno"
         if mode not in ("off", season) and not managed_auto:
             return "Modalità diversa dalla stagione"
         desired = p["ac_" + season]
@@ -238,6 +297,14 @@ class Split:
                 return "Regolazione sospesa • sonde discordanti"
             if temp is None or not -10 < temp < 55:
                 return "Sonda interna assente"
+            if auto:
+                low, high = bounds(p, period)
+                if low >= high:
+                    return "Auto • obiettivo inverno deve essere inferiore a estate"
+                if not choice and not managed_auto:
+                    return f"Auto • comfort {low:g}–{high:g} °C"
+                if not p["ac_stop"] or "off" not in attr.get("hvac_modes", []):
+                    return "Auto • abilita arresto split e verifica modalità OFF"
             if season not in attr.get("hvac_modes", []):
                 return "Modalità non supportata"
             if attr.get("temperature_unit", "°C") != "°C":
@@ -254,7 +321,7 @@ class Split:
                 and v.get("a1") is not None
                 and v["a1"] <= v["a0"]
             )
-            if free:
+            if free and not auto:
                 desired += 1
             if not attr.get("min_temp", 16) <= desired <= attr.get("max_temp", 30):
                 return "Setpoint fuori intervallo"
@@ -263,13 +330,26 @@ class Split:
             band = p.get("ac_band", 0.5) if virtual else 0.5
             # A positive demand calls for heat in winter or cooling in summer.
             demand = round(desired - temp if season == "heat" else temp - desired, 4)
-            if virtual and mode == season and demand <= -band and p["ac_stop"]:
+            if virtual and p["ac_stop"] and (
+                (auto and managed_auto) or
+                (mode == season and demand <= (0 if auto else -band))
+            ):
                 if "off" not in attr.get("hvac_modes", []):
                     return "Termostato • spegnimento non supportato"
                 action = "set_hvac_mode"
                 args["hvac_mode"] = "off"
                 expected = ["off", None]
             elif mode == "off" or managed_auto:
+                if auto:
+                    if free and demand < 1 + band:
+                        return "Auto • free cooling prioritario"
+                    if p.get("ac_cycle") not in (None, season):
+                        remaining = p.get("ac_cycle_end", stamp) + 600 - stamp
+                        if remaining > 0:
+                            return f"Auto • attesa inversione {int((remaining + 59) // 60)} min"
+                    reason = group_guard(h.hass, eid, season, stamp, request)
+                    if reason:
+                        return reason
                 if not p["ac_start"]:
                     return "Avvio non consentito"
                 if not p["ac_set"]:
@@ -287,7 +367,7 @@ class Split:
                 return "Setpoint non disponibile"
             elif target == desired:
                 p["ac_just_started"] = False
-                return "Free cooling • +1 °C" if free else "Setpoint confermato"
+                return "Free cooling • +1 °C" if free and not auto else "Setpoint confermato"
             else:
                 action = "set_temperature"
                 args["temperature"] = desired
@@ -295,7 +375,7 @@ class Split:
                 if p.get("ac_just_started"):
                     limit = False
         request = h.hass.data.get("clima_smart_advice", {}).get(eid, {})
-        if stamp < request.get("expires", 0) and (mode == "off" or managed_auto):
+        if stamp < request.get("expires", 0) and (mode == "off" or managed_auto) and expected[0] != "off":
             if request.get("blocked"):
                 return "Clima Smart • verifica unità esterna"
             if request.get("reduce"):
