@@ -30,7 +30,7 @@ def init(p):
 
 
 def validate(item):
-    check(isinstance(item,dict) and set(item)=={"name","values","duct"},"Dati incompleti")
+    check(isinstance(item,dict) and set(item)-{"model","sources"}=={"name","values","duct"},"Dati incompleti")
     name=item["name"]
     check(isinstance(name,str) and 0<len(name.strip())<=60,"Nome non valido")
     v=item["values"]
@@ -47,6 +47,20 @@ def validate(item):
         else:
             check(k in GEOMETRY and type(n) in (float,int) and GEOMETRY[k][0]<=n<=GEOMETRY[k][1],
                   "Geometria non valida")
+    sources=item.get("sources",{})
+    check(isinstance(sources,dict) and set(sources)<=set(KEYS[2:]),"Origini non valide")
+    for k,source in sources.items():
+        check(source in ("sim","meter","manual") and v[k]>0,"Portata non valida")
+    model=item.get("model",{})
+    bounds={"pressure":(1,5000),"bend":(0,20),"filterPa":(0,5000),"filterQ":(1,5000)}
+    check(isinstance(model,dict) and set(model)<=set(bounds),"Modello non valido")
+    for k,n in model.items():
+        check(type(n) in (float,int) and bounds[k][0]<=n<=bounds[k][1],"Ipotesi non valida")
+    if "sim" in sources.values():
+        check(set(model)==set(bounds),"Parametri di simulazione incompleti")
+        for j in (0,1):
+            check(all(f"duct{key}{j}" in duct for key in ("d","l","k","elbows")),
+                  "Completa i due condotti")
     ach_limits(v)
 
 
