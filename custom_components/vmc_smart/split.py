@@ -241,7 +241,9 @@ class Split:
                 + str(int((p["ac_until"] - stamp + 59) // 60))
                 + " min"
             )
-        if p["mode"] not in ("Automatica", "ACH"):
+        if p.get("profile_climate")=="Pausa":
+            return "Pausa split da profilo"
+        if p["mode"] not in ("Automatica", "ACH") and p.get("profile_climate") not in ("Comfort","Ridotta"):
             return "In attesa di Automatica o ACH"
         if v["status"] != "Conferma software":
             return "Attesa conferma VMC"
