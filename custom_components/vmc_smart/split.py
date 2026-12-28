@@ -389,6 +389,12 @@ class Split:
         p["ac_just_started"] = action == "set_hvac_mode" and (mode == "off" or managed_auto)
         if action == "set_hvac_mode":
             p["ac_owner"] = mode == "off" or bool(managed_auto)
+        monitor = h.hass.data.get("clima_smart_trace")
+        if monitor:
+            try:
+                monitor.command(eid, "VMC Smart", action, args)
+            except Exception:
+                LOG.exception("Diagnostica non disponibile")
         await asyncio.wait_for(
             h.hass.services.async_call("climate", action, args, blocking=True), 12
         )
