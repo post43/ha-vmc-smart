@@ -1,0 +1,36 @@
+profiles:
+  name: Profili VMC
+  description: Gestisce i profili della VMC a doppio flusso. Richiede un amministratore. Usa la scheda Profili per modificare le regole.
+  fields:
+    entry_id:
+      name: Integrazione VMC
+      required: true
+      selector:
+        config_entry:
+          integration: vmc_smart
+    revision:
+      name: Revisione corrente dei profili
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 100000000
+          mode: box
+    action:
+      name: Azione
+      required: true
+      selector:
+        select:
+          options:
+            - auto
+            - disable
+            - select
+            - save
+    profile:
+      name: ID del profilo
+      selector:
+        text:
+    items:
+      name: Elenco completo dei profili
+      selector:
+        object:
