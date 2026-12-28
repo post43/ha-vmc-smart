@@ -160,6 +160,8 @@ def extract_plan(p, now, extra=0):
 
 
 def weekly(p, now):
+    if p.get("profile_day"):
+        return True
     t = now.strftime("%H:%M:%S")
     for back in (0, 1):
         day = (now.weekday() - back) % 7
@@ -178,9 +180,13 @@ SPLIT_PROFILES = ["Sincronizzata", "Continua 24h", "Ridotta fuori fascia"]
 
 
 def split_period(p, now, occupied):
+    if p.get("profile_climate")=="Ridotta":
+        return "Ridotta"
+    if p.get("profile_climate")=="Comfort":
+        return "Continua 24h"
     if p["ac_profile"] == SPLIT_PROFILES[1]:
         return "Continua 24h"
-    if weekly(p, now):
+    if weekly(dict(p,profile_day=False), now):
         return "In fascia"
     if occupied:
         return "Presenza"
