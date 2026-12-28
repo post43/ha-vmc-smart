@@ -22,7 +22,7 @@ import voluptuous as vol
 from homeassistant.exceptions import HomeAssistantError
 from .smart import Supervisor, automatic
 from .split import Split, comfort_enabled, direction, reset
-from .engine import split_period
+from .engine import split_period, validate_ach, paired_rate
 from .split import init as init_split
 
 PLATFORMS = ["button", "sensor", "number", "select", "switch", "time", "fan"]
@@ -98,6 +98,12 @@ class Hub:
         async with self.lock:
             if self.closed:
                 return
+            if key == "ach" or (key == "mode" and val == "ACH"):
+                try:
+                    goal = val if key == "ach" else self.p.get("profiles", {}).get("base", {}).get("ach", self.p["ach"])
+                    validate_ach(self.p, goal, self.single)
+                except ValueError as exc:
+                    raise HomeAssistantError(str(exc)) from exc
             if key == "renewal":
                 if val:
                     now = dt.now().timestamp()
@@ -280,7 +286,7 @@ class Hub:
         if self.profiles.cfg.get("air") and not self.renewal.active:
             self.profiles.update(now, lambda eid: getattr(self.hass.states.get(eid),"state",None))
         q = v["q1"]
-        v["changes"] = round(q / p["volume"], 2) if q is not None else None
+        v["changes"] = paired_rate(p["volume"], v["q0"], v["q1"])
         v["power"] = (
             0.0
             if q == 0
@@ -435,6 +441,21 @@ async def async_setup(hass, config):
             if hub.closed:
                 raise HomeAssistantError("VMC non disponibile")
             try:
+                if data["action"] in ("select", "auto"):
+                    cfg = hub.profiles.cfg
+                    pending = [data.get("profile")] if data["action"] == "select" else [
+                        x["id"] for x in cfg["items"] if x["slots"] or x["entity"]]
+                    by_id = {x["id"]: x for x in cfg["items"]}
+                    seen = set()
+                    while pending:
+                        key = pending.pop()
+                        if key in seen or key not in by_id:
+                            continue
+                        seen.add(key)
+                        profile = by_id[key]
+                        if profile["mode"] == "ACH":
+                            validate_ach(hub.p, profile["ach"])
+                        pending.append(profile["next"])
                 hub.profiles.command(data["action"], data.get("profile",""),
                                      data.get("items"), data["revision"])
             except (TypeError, ValueError, KeyError) as err:
