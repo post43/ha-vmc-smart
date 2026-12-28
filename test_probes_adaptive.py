@@ -166,6 +166,59 @@ class TestProbes(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Pausa manuale", await control.step(now))
         self.assertIn("20 → 22", p["ac_pause_reason"])
 
+    async def test_auto_comfort(self):
+        eid = self.ac.entity_id
+        now = datetime(2026, 12, 28, 12)
+        stamp = now.timestamp()
+        self.assertFalse(self.p["ac_comfort"])
+        self.ac.attributes.update(temperature=21, hvac_modes=["heat","cool","off"])
+        call = AsyncMock()
+        entries = []
+        hass = NS(states={eid:self.ac}, data={}, services=NS(async_call=call),
+                  config_entries=NS(async_entries=lambda _: entries))
+        hub = NS(hass=hass, p=self.p, entry=NS(options={"split":eid}))
+        ctrl = Split(hub)
+        ctrl.ready = True
+        self.p.update(ac_enabled=True, ac_bound=eid, ac_start=True, ac_set=True,
+                      ac_stop=True, ac_comfort=True, ac_thermostat=True, cool=True)
+        async def sample(mode, t, at=now, **fields):
+            call.reset_mock()
+            self.ac.state = mode
+            self.p.update(ac_prev=signature(self.ac), ac_pending=None, ac_last=0)
+            hub.values = dict(t0=t, status="Conferma software", season_now="Inverno", **fields)
+            msg = await ctrl.step(at)
+            return call.await_args.args[2].get("hvac_mode") if call.await_count else msg
+        self.assertIn("comfort", await sample("off", 23))
+        self.assertEqual(await sample("off", 20.5), "heat")
+        self.assertEqual(await sample("off", 26.5), "cool")
+        self.assertEqual(hub.values["season_now"], "Estate")
+        self.p["ac_free"] = True
+        self.assertIn("free cooling", await sample("off", 27, outside_ready=True, t1=21, a0=10, a1=8))
+        self.assertIn("sonde", await sample("off", 28, conflict=True))
+        self.assertIn("Fuori fascia", await sample("off", 28, now.replace(hour=22)))
+        self.p.update(ac_profile="Ridotta fuori fascia", ac_low=19, ac_high=29)
+        self.assertIn("19–29", await sample("off", 28, now.replace(hour=22)))
+        self.assertEqual(await sample("heat", 21), "off")
+        self.assertIn("inversione", await sample("off", 28))
+        later = now.replace(minute=10)
+        self.assertEqual(await sample("off", 28, later), "cool")
+        entries.extend([NS(options={"group":"A","split":s}) for s in (eid,"climate.peer")])
+        self.assertIn("coordin",await sample("off",28,later))
+        advice = dict(season="heat", expires=stamp+640)
+        hass.data["clima_smart_advice"] = {eid:advice}
+        self.assertIn("coordin",await sample("off",28,later))
+        advice["season"] = "cool"
+        hass.states["climate.peer"] = NS(state="heat")
+        self.assertIn("conflitto",await sample("off",28,later))
+        hass.states["climate.peer"].state = "off"
+        advice["blocked"] = True
+        self.assertIn("verifica",await sample("off",28,later))
+        advice["blocked"] = False
+        self.assertEqual(await sample("off",28,later), "cool")
+        self.assertEqual(await sample("cool",26,later), "off")
+        self.p["ac_heat"] = 27
+        self.assertIn("inferiore",await sample("off",28,later))
+
     async def test_control(self):
         for t in range(0, 800, 20):
             v = self.read(t)
