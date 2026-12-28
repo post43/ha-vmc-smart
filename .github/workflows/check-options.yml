@@ -1,0 +1,20 @@
+name: Test profili split
+on:
+  push:
+    branches: ['test/options-8c364dd']
+    paths: ['.github/workflows/check-options.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.event.before == '8c364ddd87c1c1d19cb554d67e55dbadbd892ff7'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8c364ddd87c1c1d19cb554d67e55dbadbd892ff7
+          persist-credentials: false
+      - name: Test
+        run: |
+          python -m compileall -q custom_components
+          for t in test*.py; do python "$t"; done
