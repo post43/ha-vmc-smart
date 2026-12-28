@@ -1,6 +1,6 @@
 """Pure functions. Fan indices 0 and 1 denote extract and supply."""
 
-from math import exp, isfinite, log
+from math import exp, floor, isfinite, log
 
 NUM = {
     "volume": ("Volume", 1, 5000, 0.1, 50, "m³"),
@@ -67,6 +67,34 @@ def curve(p, j):
     return [0] + [p[f"q{j}_{i}"] or p["flow"] * i / 10 for i in range(1, 11)]
 
 
+def ach_limits(p, single=False):
+    """Report configured bounds, never infer measured airflow from a speed."""
+    if not p["volume"] or not p["flow"]:
+        raise ValueError("Impostare volume e portata")
+    curves = [curve(p, j) for j in range(1 if single else 2)]
+    for j, points in enumerate(curves):
+        if points != sorted(points):
+            branch = "immissione" if j else "estrazione"
+            raise ValueError(f"Curva non crescente · {branch}")
+    capacity = min(q[-1] for q in curves) / p["volume"]
+    limit = min(50, floor(capacity * 10 + 1e-9) / 10)
+    if limit < 0.1:
+        raise ValueError("Portata insufficiente per 0,1 ACH")
+    return capacity, limit
+
+
+def validate_ach(p, goal, single=False):
+    _, limit = ach_limits(p, single)
+    if not 0.1 <= goal <= limit:
+        raise ValueError(f"Obiettivo ACH fuori scala · massimo impostabile {limit:g}")
+
+
+def paired_rate(volume, extract, supply):
+    if not volume or supply is None or extract is None:
+        return None
+    return round(min(extract, supply) / volume, 2)
+
+
 def plan(p, now, demand):
     mode = p["mode"]
     if mode == "Monitor":
@@ -76,11 +104,10 @@ def plan(p, now, demand):
     if p["boost"] > now.timestamp():
         return (10, 10)
     if mode == "ACH":
+        validate_ach(p, p["ach"])
         levels = []
         for j in (0, 1):
             q = curve(p, j)
-            if q != sorted(q):
-                raise ValueError("Curva non crescente")
             level = next(
                 (i for i in range(1, 11) if q[i] + 1e-8 >= p["volume"] * p["ach"]), None
             )
@@ -138,11 +165,8 @@ def extract_plan(p, now, extra=0):
     active = weekly(p, now)
     base = int(p["day"] if active else p["low"])
     if mode == "ACH":
-        if not p["volume"] or not p["flow"]:
-            raise ValueError("Impostare volume e portata")
+        validate_ach(p, p["ach"], single=True)
         points = curve(p, 0)
-        if points != sorted(points):
-            raise ValueError("Curva non crescente")
         for idx in range(1, 11):
             if points[idx] + 1e-8 >= p["volume"] * p["ach"]:
                 return (idx,)
