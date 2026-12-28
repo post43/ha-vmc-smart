@@ -1,6 +1,6 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 4.0.1
+# VMC Smart 4.1.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -188,3 +188,13 @@ Per il doppio flusso la capacità configurata è il minimo delle due portate di 
 Ogni ramo seleziona il primo livello che raggiunge la portata richiesta. L'obiettivo è quindi una soglia minima. Il sensore Ricambi stimati ora usa la portata minore dei due rami, come Ricambio rapido. Si tratta di una stima del flusso bilanciato. I valori storici precedenti erano basati sulla sola immissione. La gestione termica continua a considerare la portata di immissione.
 
 Un valore di taratura nullo usa la quota lineare della portata nominale. Per calibrare, verificare il volume netto servito e rilevare per ciascun livello stabile la somma delle portate delle bocchette della zona in m³/h, separatamente per immissione ed estrazione. Inserire i valori nella rispettiva curva. Non sommare i due rami. Le perdite di carico e altre diramazioni possono ridurre il flusso disponibile rispetto al nominale. I vecchi obiettivi fuori scala devono essere corretti esplicitamente, anche nei profili.
+
+## Profili di taratura · 4.1.0
+
+Nella card 2.3.0 apri **Taratura → Profili di taratura**. Questi profili descrivono l'impianto a doppio flusso e sono indipendenti dai profili che regolano le attività della zona. Le copie sono salvate in Home Assistant per singola VMC, con un limite complessivo di 24. I nomi sono visibili agli utenti con accesso allo switch Ricambio rapido. Il servizio vmc_smart.calibration richiede i permessi di amministratore.
+
+- **Configurazione iniziale** conserva portata, volume e 20 punti al primo caricamento. La versione precedente non salvava la geometria in Home Assistant. Puoi importarla creando una copia con i dati già presenti nel browser.
+- **FA150 · nominale** propone 689 m³/h per ramo secondo la [tabella Brogachy](https://www.brogachy.com/product/36.html), il volume della prima configurazione e 20 punti a zero, quindi una stima lineare. La geometria dimostrativa include due tratti da 4,5 m, diametro interno ipotizzato 118,6 mm, due curve per ramo e filtro in immissione. Controlla questi dati sul tuo impianto. La portata nominale non determina la portata effettiva nelle tubazioni.
+- **Salva copia in HA** crea una taratura senza comandare le ventole. Le curve devono essere non decrescenti, considerando anche la stima lineare dei punti a zero. La geometria, i coefficienti K e la presenza del filtro servono alla simulazione. Pressioni temporanee e letture del misuratore non vengono salvate automaticamente.
+- **Applica profilo** aggiorna insieme volume, portata e punti per entrambi i rami. Il programma corrente ricalcola i livelli. Non applicare durante Boost o Ricambio rapido. I profili operativi abilitati devono avere obiettivi ACH compatibili. Il software conserva i valori precedenti in una copia automatica se non sono già disponibili e se c'è spazio.
+- Una modifica diretta alle entità di taratura rende i valori correnti personalizzati. Nessun profilo salvato viene sovrascritto. Le due tarature iniziali e quella attiva non sono eliminabili.
