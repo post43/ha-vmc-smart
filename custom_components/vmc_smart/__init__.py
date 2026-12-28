@@ -16,7 +16,8 @@ from .engine import EX_NUM, NUM, climate, curve, demand_step, extract_plan, plan
 from .engine import number as parse_number
 from .probes import Probes
 from .smart import Supervisor, automatic
-from .split import Split, reset
+from .split import Split, comfort_enabled, direction, reset
+from .engine import split_period
 from .split import init as init_split
 
 PLATFORMS = ["button", "sensor", "number", "select", "switch", "time", "fan"]
@@ -210,7 +211,15 @@ class Hub:
             )
         eid = self.entry.options.get("split")
         v["split_configured"] = bool(eid)
-        self.probes.sample(p, v, stamp, self.hass.states.get(eid) if eid else None)
+        split_state = self.hass.states.get(eid) if eid else None
+        self.probes.sample(p, v, stamp, split_state)
+        if comfort_enabled(p) and split_state and p["mode"] in ("Automatica", "ACH"):
+            period = split_period(p, now, p["ac_presence"] and getattr(self.smart, "occupied", False))
+            cycle = direction(p, period, split_state.state, v["t0"])
+            if cycle:
+                # Clima Smart reads season_now before issuing its group advice.
+                summer = cycle == "cool"
+                v["season_now"] = "Estate" if summer else "Inverno"
         valid = v["a0"] is not None and v["a1"] is not None and v["t0"] is not None
         if v["conflict"] or not v["outside_ready"]:
             self.demand = False
@@ -428,4 +437,3 @@ async def async_unload_entry(hass, entry):
 
 async def async_remove_entry(hass, entry):
     await Store(hass, 1, "vmc_smart." + entry.entry_id).async_remove()
-
