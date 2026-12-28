@@ -467,6 +467,9 @@ async def async_setup(hass, config):
         vol.Optional("profile"):str,vol.Optional("item"):dict,
     }))
 
+    from . import split_options
+    split_options.register(hass,"vmc_smart",Hub)
+
     async def command(call):
         data = call.data
         entry = hass.config_entries.async_get_entry(data["entry_id"])
