@@ -204,3 +204,12 @@ Nella card 2.3.0 apri **Taratura → Profili di taratura**. Questi profili descr
 Usa VMC Smart Card 2.4.0. I profili possono includere il modello di simulazione e l'origine di ciascuna portata. Quelli salvati con versioni precedenti rimangono utilizzabili. La scheda calcola la bozza. Solo l'applicazione esplicita di un profilo salvato modifica la regolazione. L'integrazione valida i dati e controlla che entrambe le curve siano non decrescenti. Le portate simulate, se applicate, influenzano la selezione dei livelli e il tempo di ricambio tanto quanto i punti manuali. Sono ipotesi e non attestano prestazioni reali.
 
 Il modello di prova usa una curva parabolica di pressione statica con velocità relativa s = livello/10. Per ogni ramo individua per bisezione la portata Q alla quale P0 × [s² − (Q/Qlibera)²] uguaglia la somma delle perdite lungo i tratti rettilinei, dei raccordi e del filtro. Il modello considera tubi lisci, raccordi riferiti alla velocità della rispettiva sezione e una perdita filtro proporzionale al quadrato della portata. Non include interazioni tra i rami, perdite dell'involucro o curve reali di regolazione del motore. I coefficienti dell'esempio non sono dati di prova del produttore. Verificare sempre i valori con misure sull'impianto prima di usarli per decisioni sanitarie.
+
+
+## Opzioni split per profilo · 4.3.0
+
+Con VMC Smart 4.3.0 e VMC Smart Card 2.6.0 apri Clima e scegli **Opzioni split per profilo** come amministratore. Usa il predefinito VMC oppure togli la spunta per salvare impostazioni indipendenti per un profilo. La scelta del profilo in questa finestra serve solo per modificarlo.
+
+Ventola, alette verticali e orizzontali, preset e opzioni come Health dipendono dalle entità disponibili in Home Assistant per quel dispositivo. **Non modificare** lascia il valore attuale, anche se proviene dal profilo precedente. Evita preset che cambiano la temperatura se vuoi preservare il setpoint.
+
+Il salvataggio non invia comandi diretti. Durante la regolazione in caldo o freddo, il gestore attivo invia al massimo una modifica per ciclo dopo la stabilizzazione del setpoint. Le impostazioni già inviate non vengono forzate a ogni lettura. VMC Smart mantiene la priorità quando controlla lo split. Nessun aggiornamento del firmware è richiesto.
