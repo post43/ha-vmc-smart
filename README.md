@@ -1,6 +1,6 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 4.0.0
+# VMC Smart 4.0.1
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -180,3 +180,11 @@ Il gestore è facoltativo e inizialmente disattivato. Si applica alla VMC doppio
 - Lo split richiede il controllo già abilitato e i relativi permessi. **Eredita** conserva la logica ordinaria del programma scelto. **Comfort** e **Ridotta** usano direttamente le temperature indicate nel profilo. **Pausa** sospende i comandi e non ordina lo spegnimento né trasferisce il controllo a Clima Smart. Le protezioni manuali rimangono valide.
 - I dati restano nel salvataggio locale della zona. Il riavvio conserva il profilo e la sua eventuale scadenza, interrompendo un ricambio in corso. La riconfigurazione degli abbinamenti con nuova revisione torna a Monitor. Gli attributi profiles e profile_entry dello switch Ricambio rapido alimentano la card. Le regole sono visibili agli utenti con accesso all'entità. Evita informazioni personali nei nomi.
 - L'azione vmc_smart.profiles controlla la revisione per evitare di sovrascrivere modifiche simultanee. Richiede entry_id e revision (attributi profile_entry e profiles.rev), action uguale ad auto, select, disable o save, profile per select e items completo per save.
+
+## Obiettivo e stima ACH · 4.0.1
+
+Per il doppio flusso la capacità configurata è il minimo delle due portate di livello 10 diviso per il volume servito. Il massimo impostabile è arrotondato per difetto al decimo, entro 50 ACH. Anche per la sola estrazione si usa la capacità configurata del relativo ramo. Il limite viene ricalcolato dopo modifiche al volume o alle portate. Se la curva scende da un livello al successivo, correggere la taratura in Monitor prima di impostare ACH.
+
+Ogni ramo seleziona il primo livello che raggiunge la portata richiesta. L'obiettivo è quindi una soglia minima. Il sensore Ricambi stimati ora usa la portata minore dei due rami, come Ricambio rapido. Si tratta di una stima del flusso bilanciato. I valori storici precedenti erano basati sulla sola immissione. La gestione termica continua a considerare la portata di immissione.
+
+Un valore di taratura nullo usa la quota lineare della portata nominale. Per calibrare, verificare il volume netto servito e rilevare per ciascun livello stabile la somma delle portate delle bocchette della zona in m³/h, separatamente per immissione ed estrazione. Inserire i valori nella rispettiva curva. Non sommare i due rami. Le perdite di carico e altre diramazioni possono ridurre il flusso disponibile rispetto al nominale. I vecchi obiettivi fuori scala devono essere corretti esplicitamente, anche nei profili.
