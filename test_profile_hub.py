@@ -41,6 +41,10 @@ async def run():
     async def select(key):
         await service(NS(data=dict(entry_id="test",revision=h.profiles.cfg["rev"],action="select",profile=key)))
     await select("eco")
+    try: await h.change("ach",17.9)
+    except ValueError: pass
+    else: raise AssertionError("ACH fuori scala")
+    assert h.profiles.cfg["active"]=="eco"
     assert h.p["mode"]=="Automatica" and not h.p["ac_enabled"]
     h=await boot(json.loads(json.dumps(h.p)))
     assert h.profiles.cfg["active"]=="eco"
