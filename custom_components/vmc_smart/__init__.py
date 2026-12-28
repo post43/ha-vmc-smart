@@ -15,6 +15,8 @@ from homeassistant.util import dt
 from .engine import EX_NUM, NUM, climate, curve, demand_step, extract_plan, plan
 from .engine import number as parse_number
 from .probes import Probes
+from .renewal import Renewal
+from homeassistant.exceptions import HomeAssistantError
 from .smart import Supervisor, automatic
 from .split import Split, comfort_enabled, direction, reset
 from .engine import split_period
@@ -57,6 +59,7 @@ class Hub:
         )
         saved = await self.store.async_load() or {}
         self.p.update(saved)
+        self.renewal = Renewal()
         if not self.single:
             init_split(self.p)
         revision = self.sources.get("binding_revision", 0)
@@ -89,6 +92,19 @@ class Hub:
         async with self.lock:
             if self.closed:
                 return
+            if key == "renewal":
+                if val:
+                    now = dt.now().timestamp()
+                    if self.single or self.p["mode"] in ("Monitor", "Spenta") or self.p["boost"] > now:
+                        raise HomeAssistantError("Seleziona un programma attivo senza Boost")
+                    self.renewal.start(now)
+                else:
+                    self.renewal.stop()
+                self.misses = 0
+                await self.update()
+                return
+            if key == "mode" or (key == "boost" and val):
+                self.renewal.stop()
             if self.single and key == "mode":
                 self.extra = 0
                 self.waiting = None
@@ -250,6 +266,7 @@ class Hub:
             else "Ordinaria"
         )
         i, o = v["t0"], v["t1"]
+        v["renewal"] = self.renewal.sample(stamp, p["volume"], v["q1"], v["q0"])
         q = v["q1"]
         v["changes"] = round(q / p["volume"], 2) if q is not None else None
         v["power"] = (
@@ -288,15 +305,21 @@ class Hub:
                 self.entry.options,
                 self.single,
             )
+            if self.renewal.active and target is not None and p["mode"] not in ("Monitor", "Spenta"):
+                target = (10, 10)
+                v["reason"] = "Ricambio rapido"
             if target != getattr(self, "target", None):
                 self.misses = 0
             self.target = target
             v["status"] = await self.control(target)
         except ValueError as exc:
-            v["status"] = str(exc)
+            v["status"] = "Errore • " + str(exc)
         except Exception:
             LOGGER.exception("VMC Smart command failed")
             v["status"] = "Errore • verifica locale"
+        if self.renewal.active and v["status"].startswith(("Errore", "Verifica", "Sospesa")):
+            self.renewal.stop("Interrotto · verifica ventole")
+            v["renewal"] = self.renewal.sample(stamp, p["volume"], v["q1"], v["q0"])
         if self.sources == self.entry.data:
             await self.split.tick(now)
         await self.smart.finish(now)
