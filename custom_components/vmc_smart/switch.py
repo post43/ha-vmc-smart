@@ -10,12 +10,16 @@ from .split import SWITCHES
 class Toggle(Base, SwitchEntity):
     @property
     def extra_state_attributes(self):
+        if self.key == "renewal":
+            return self.hub.values.get("renewal")
         if self.key == "boost":
             return {"boost_end_epoch": self.hub.p["boost"] if self.is_on else 0}
         return None
 
     @property
     def is_on(self):
+        if self.key == "renewal":
+            return self.hub.renewal.active
         return (
             self.hub.p["boost"] > dt.now().timestamp()
             if self.key == "boost"
@@ -40,6 +44,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         Toggle(hub, "custom_week", "Orari distinti"),
     ]
     if not hub.single:
+        items.append(Toggle(hub, "renewal", "Ricambio rapido"))
         items.append(Toggle(hub, "cool", "Free cooling"))
         items.extend(Toggle(hub, k, name) for k, name in SWITCHES.items())
     items.extend(Toggle(hub, f"weekday{i}", day) for i, day in enumerate(DAYS))
