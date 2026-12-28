@@ -170,6 +170,10 @@ class Split:
             reset(p)
             status = "Errore split • riabilitare"
             p["ac_error"] = status
+        if p.get("split_options"):
+            from .split_options import reset_cycle
+            if not p.get("ac_enabled") or h.values.get("ac_period") == "Fuori fascia" or status in ("Controllo disattivato","Pausa split da profilo") or (p.get("ac_prev") or [None])[0]=="off":
+                reset_cycle(h)
         if p.get("ac_error"):
             status = p["ac_error"]
             h.smart.alerts["split"] = status
@@ -363,13 +367,17 @@ class Split:
                 action = "set_hvac_mode"
                 args["hvac_mode"] = season
                 expected = [season, None]
-            elif not p["ac_set"]:
+            elif not p["ac_set"] or (target is not None and target == desired):
+                if p.get("split_options") and mode == season:
+                    from .split_options import apply
+                    await apply(h,eid,mode,h.profiles.cfg.get("active") or "*",p["split_options"],
+                                lambda: p.get("ac_enabled") and not p.get("ac_error") and h.entry.options.get("split")==eid)
+                if p["ac_set"]:
+                    p["ac_just_started"] = False
+                    return "Free cooling • +1 °C" if free and not auto else "Setpoint confermato"
                 return "Setpoint manuale"
             elif target is None:
                 return "Setpoint non disponibile"
-            elif target == desired:
-                p["ac_just_started"] = False
-                return "Free cooling • +1 °C" if free and not auto else "Setpoint confermato"
             else:
                 action = "set_temperature"
                 args["temperature"] = desired
