@@ -16,6 +16,7 @@ from .engine import EX_NUM, NUM, climate, curve, demand_step, extract_plan, plan
 from .engine import number as parse_number
 from .probes import Probes
 from .renewal import Renewal
+from . import calibrations
 from .profiles import Profiles, FIELDS
 from homeassistant.helpers.service import async_register_admin_service
 import voluptuous as vol
@@ -65,6 +66,7 @@ class Hub:
         self.renewal = Renewal()
         if not self.single:
             init_split(self.p)
+            calibrations.init(self.p)
             self.profiles = Profiles(self.p, self.renewal)
         revision = self.sources.get("binding_revision", 0)
         if self.p.get("binding_revision", 0) != revision:
@@ -132,6 +134,9 @@ class Hub:
                 self.p["week_initialized"] = True
             if not self.single:
                 self.split.change(key, val)
+            if not self.single and key in calibrations.KEYS and self.p[key]!=val:
+                self.p["calibrations"]["active"]=""
+                self.p["calibrations"]["rev"]+=1
             self.p[key] = val
             if key == "mode" and val in ("Spenta", "Monitor"):
                 self.p["boost"] = 0
@@ -431,6 +436,37 @@ class ExtractHub(Hub):
 
 
 async def async_setup(hass, config):
+    async def calibration(call):
+        data=call.data
+        entry=hass.config_entries.async_get_entry(data["entry_id"])
+        hub=getattr(entry,"runtime_data",None)
+        if not isinstance(hub,Hub) or hub.single:
+            raise HomeAssistantError("VMC doppio flusso non disponibile")
+        async with hub.lock:
+            if hub.closed:
+                raise HomeAssistantError("VMC non disponibile")
+            from copy import deepcopy
+            updated=deepcopy(hub.p)
+            try:
+                calibrations.change(updated,data,hub.renewal,dt.now().timestamp())
+            except (TypeError,KeyError,ValueError) as err:
+                raise HomeAssistantError(str(err)) from err
+            await hub.store.async_save(updated)
+            hub.p["calibrations"]=updated["calibrations"]
+            if data["action"]=="apply":
+                hub.p.update(calibrations.snapshot(updated))
+                hub.misses=0
+                await hub.update()
+            else:
+                for entity in tuple(hub.entities):
+                    if getattr(entity,"key",None)=="renewal":
+                        entity.async_write_ha_state()
+    async_register_admin_service(hass,"vmc_smart","calibration",calibration,vol.Schema({
+        vol.Required("entry_id"):str,vol.Required("revision"):int,
+        vol.Required("action"):vol.In(["apply","save","delete"]),
+        vol.Optional("profile"):str,vol.Optional("item"):dict,
+    }))
+
     async def command(call):
         data = call.data
         entry = hass.config_entries.async_get_entry(data["entry_id"])
