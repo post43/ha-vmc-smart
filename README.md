@@ -1,6 +1,6 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 3.15.0
+# VMC Smart 3.16.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
@@ -159,3 +159,11 @@ In **Clima → Termostato virtuale** abilita Auto caldo/freddo per il singolo sp
 Gli obiettivi Inverno ed Estate definiscono la zona di comfort. Con 21–26 °C e isteresi di 0,5 °C il riscaldamento parte a 20,5 °C o meno e si ferma a 21 °C. Il raffrescamento parte a 26,5 °C o più e si ferma a 26 °C. I comandi rispettano la pausa manuale e l’intervallo di cinque minuti. Per invertire il ciclo occorrono almeno dieci minuti dallo spegnimento rilevato. Con Ridotta si usano i limiti ridotti fuori orario. Sincronizzata conserva le regole di arresto fuori fascia.
 
 La stagione attiva comunica il ciclo richiesto a Clima Smart. Per i dual configura entrambe le unità nello stesso gruppo di Clima Smart e abilita la zona. Se lo split è registrato in Clima Smart, Auto attende un consenso aggiornato per la direzione richiesta e verifica le altre unità del gruppo prima di partire. Senza una zona associata non può riconoscere un dual. Con Free cooling e Risparmio estivo abilitati, in fascia ordinaria e con aria esterna favorevole, la VMC concede un ulteriore grado di margine prima di avviare il compressore in raffrescamento.
+
+## Ricambio rapido · 3.16.0
+
+Nella VMC a doppio flusso lo switch **Ricambio rapido** porta entrambe le ventole al livello 10 fino al 99% stimato, per un massimo di 60 minuti. La card 1.12.0 mostra il tempo per un volume e i tempi al 95% e 99%. A riposo indica i tempi di un nuovo ciclo alla portata attuale. Durante il ciclo indica il residuo. La percentuale finale rimane visibile fino al ciclo successivo o al riavvio.
+
+Il programma rimane selezionato e torna a regolare le ventole alla fine o all'annullamento. Un cambio di programma o un Boost interrompe il ciclo. Monitor lascia le ventole nello stato corrente. Per avviare serve un programma attivo senza Boost. Il ciclo si interrompe anche al riavvio, con dati mancanti, con intervalli oltre 60 secondi o errori dei comandi. Verificare le ventole in caso di anomalie.
+
+La stima integra nel tempo il minore dei due flussi stimati diviso per il volume. Usa le curve configurate o la proporzione lineare nominale. La frazione rinnovata è 1 − exp(−ricambi accumulati). Il calcolo presuppone aria esterna pulita, miscelazione ideale e assenza di nuove emissioni. Il livello riportato non misura la portata. Nessuna certificazione di sicurezza o sanificazione.
