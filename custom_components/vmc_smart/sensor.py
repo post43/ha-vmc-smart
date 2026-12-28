@@ -42,7 +42,11 @@ class Reading(Base, SensorEntity):
     @property
     def extra_state_attributes(self):
         if self.key == "ac_status":
-            return {"split_entity": self.hub.entry.options.get("split")}
+            attrs = {"split_entity": self.hub.entry.options.get("split")}
+            if str(self.native_value).startswith("Pausa manuale"):
+                attrs["pause_reason"] = self.hub.p.get("ac_pause_reason")
+                attrs["pause_until"] = self.hub.p.get("ac_until")
+            return attrs
         if self.key in ("q0", "q1"):
             return {"fan_level": self.hub.values.get("level" + self.key[-1])}
         return None
