@@ -70,12 +70,19 @@ async def run():
     values=vmc.calibrations.snapshot(h.p)
     values["q1_10"]=650
     item=dict(name="Filtro nuovo",values=values,duct={"ductd1":118.6})
+    item.update(model=dict(pressure=300,bend=0.25,filterPa=50,filterQ=100),
+                sources={"q1_10":"meter"})
+    broken=dict(item,sources={"q1_10":"sim"})
+    try: await cal("save",item=broken)
+    except ValueError: pass
+    else: raise AssertionError("Manca geometria")
     before=h.control.await_count
     await cal("save",item=item)
     assert h.control.await_count==before and h.p["q1_10"]==0
     key=h.p["calibrations"]["items"][-1]["id"]
     await cal("apply",profile=key)
     h=await boot(json.loads(json.dumps(h.p)))
+    assert h.p["calibrations"]["items"][-1]["sources"]["q1_10"]=="meter"
     assert h.p["q1_10"]==650 and h.p["calibrations"]["active"]==key
     try: await cal("delete",profile=key)
     except ValueError: pass
@@ -83,6 +90,12 @@ async def run():
     await cal("apply",profile="original")
     assert h.p["flow"]==590 and h.p["q1_10"]==0
     await cal("delete",profile=key)
+    modelled=json.loads(json.dumps(broken))
+    modelled["duct"].update(ductd0=118.6,ductl0=4.5,ductl1=4.5,ductk0=1,ductk1=1,
+                            ductelbows0=2,ductelbows1=2,ductHEPA=True)
+    await cal("save",item=modelled)
+    assert h.p["calibrations"]["items"][-1]["sources"]["q1_10"]=="sim"
+    assert h.p["flow"]==590
     await h.change("flow",600)
     await cal("apply",profile="fa150")
     assert h.p["calibrations"]["items"][-1]["values"]["flow"]==600
