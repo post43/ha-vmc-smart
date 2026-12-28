@@ -65,3 +65,42 @@ calibration:
     item:
       selector:
         object:
+
+split_options:
+  name: Opzioni split per profilo
+  description: Salva le preferenze dello split senza avviarlo. Riservato agli amministratori.
+  fields:
+    entry_id:
+      name: Configurazione
+      required: true
+      selector:
+        config_entry:
+          integration: vmc_smart
+    split:
+      name: Climatizzatore
+      required: true
+      selector:
+        entity:
+          domain: climate
+    revision:
+      name: Revisione delle opzioni
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 2147483647
+          mode: box
+    profile:
+      name: Identificativo del profilo
+      required: true
+      selector:
+        text:
+    options:
+      name: Opzioni del dispositivo
+      required: true
+      selector:
+        object:
+    inherit:
+      name: Usa predefinito VMC
+      selector:
+        boolean:
