@@ -1,10 +1,18 @@
 <img width="80" alt="VMC Smart" src="https://raw.githubusercontent.com/post43/ha-vmc-smart/main/custom_components/vmc_smart/brand/icon.png">
 
-# VMC Smart 3.14.0
+# VMC Smart 3.15.0
 
 Integrazione sperimentale per Home Assistant. Regola due ventole tramite entità già presenti in Home Assistant. Nessuna credenziale aggiuntiva. Nessun recuperatore modellato.
 
 [Apri in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=post43&repository=ha-vmc-smart&category=integration)
+
+## Diagnostica della sede
+
+Clima Smart 0.8.0 raccoglie gli eventi in RAM. In Clima Smart Card 1.6.0 apri **Diagnostica** in alto con un account amministratore e attiva **Diagnostica sede**. Il comando è generale e parte spento a ogni riavvio. Chiudendo il pannello interrompi la visualizzazione in diretta. Portando l’interruttore su OFF, dopo conferma, interrompi la raccolta e cancelli gli eventi di tutte le zone. Anche il riavvio e la rimozione dell’ultima zona svuotano lo storico.
+
+Il registro conserva gli ultimi 200 eventi complessivi, con i più recenti in alto. Mostra le richieste di comando locali e, con VMC Smart 3.15.0, quelle della VMC. Separa i tentativi dai cambi di stato osservati. Riporta le variazioni di modalità, obiettivo, temperatura, attività e stato della regolazione. Usa le entità disponibili per potenza, energia, compressore e dati TCL del dispositivo. Nessun sondaggio cloud aggiuntivo. Uno stato riportato dal cloud non dimostra l’avvio fisico del compressore.
+
+Le segnalazioni evidenziano passaggi da spento ad acceso nello stesso gruppo entro 5 secondi, oppure tre avvii a intervalli simili da 5 minuti a 2 ore con tolleranza di 60 secondi. Sono indizi e non modificano la regolazione. L’orario è quello del browser.
 
 ## Priorità dello split con Clima Smart
 
