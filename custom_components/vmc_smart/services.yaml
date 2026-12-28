@@ -34,3 +34,34 @@ profiles:
       name: Elenco completo dei profili
       selector:
         object:
+
+calibration:
+  name: Tarature VMC
+  description: Salva, applica o elimina una taratura per una VMC a doppio flusso.
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: vmc_smart
+    revision:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 100000000
+          mode: box
+    action:
+      required: true
+      selector:
+        select:
+          options:
+            - save
+            - apply
+            - delete
+    profile:
+      selector:
+        text:
+    item:
+      selector:
+        object:
