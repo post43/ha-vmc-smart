@@ -69,7 +69,7 @@ class Probes:
         )
         duct = v["duct"] = indoor(v["t0"])
         ac = v["ac_probe"] = split_temp(split)
-        v.update(gap=None, conflict=False, probe_alert=False,
+        v.update(gap=None, conflict=False, probe_alert=False, duct_fallback=False,
                  probe_offset=None, gap_residual=None)
         if duct is None or ac is None:
             self.since = None
@@ -123,10 +123,14 @@ class Probes:
                 v["probe_alert"] = stamp - self.since >= delay
                 if residual > 2 * limit:
                     v["conflict"] = True
-                    quality = "Scarto estremo • regolazione sospesa"
+                    quality = "Scarto estremo • solo arresto concorde"
+                    if p.get("ac_duct_fallback") and v["probe_alert"]:
+                        v["duct_fallback"] = True
+                        weight, quality = 100, "Scarto estremo • solo aspirazione stabile"
                 elif v["probe_alert"]:
                     weight, quality = 100, "Scarto confermato • solo aspirazione"
                 else:
                     quality = "Scostamento in verifica"
         v.update(weight=weight, inside_quality=quality,
                  t0=round((duct * weight + ac * (100 - weight)) / 100, 2))
+
