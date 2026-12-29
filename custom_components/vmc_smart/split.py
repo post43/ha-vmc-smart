@@ -10,6 +10,7 @@ from .probes import SETTINGS as PROBE_SETTINGS
 
 LOG = logging.getLogger(__name__)
 SWITCHES = {
+    "ac_duct_fallback": "Aspirazione con scarto estremo",
     "ac_comfort": "Auto caldo freddo",
     "ac_force_stop": "Forza spegnimento fuori fascia",
     "ac_thermostat": "Termostato virtuale split",
@@ -299,8 +300,15 @@ class Split:
             args["hvac_mode"] = "off"
             expected = ["off", None]
         else:
-            if v.get("conflict"):
-                return "Regolazione sospesa • sonde discordanti"
+            # With unresolved disagreement, only let the thermostat stop
+            # when even the less favourable probe has crossed the threshold.
+            stop_only = v.get("conflict") and not v.get("duct_fallback")
+            if stop_only:
+                readings = (v.get("duct"), v.get("ac_probe"))
+                if (mode != season or not p.get("ac_thermostat") or not p["ac_stop"]
+                        or None in readings):
+                    return "Scarto estremo • avvio e regolazione sospesi"
+                temp = min(readings) if season == "heat" else max(readings)
             if temp is None or not -10 < temp < 55:
                 return "Sonda interna assente"
             if auto:
@@ -317,6 +325,7 @@ class Split:
                 return "Richiesti gradi Celsius"
             free = (
                 period != "Ridotta"
+                and not v.get("conflict")
                 and p["ac_free"]
                 and v.get("outside_ready")
                 and p["cool"]
@@ -345,6 +354,8 @@ class Split:
                 action = "set_hvac_mode"
                 args["hvac_mode"] = "off"
                 expected = ["off", None]
+            elif stop_only:
+                return "Scarto estremo • sonde non concordi per arresto"
             elif mode == "off" or managed_auto:
                 if auto:
                     if free and demand < 1 + band:
