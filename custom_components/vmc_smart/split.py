@@ -307,7 +307,7 @@ class Split:
                 readings = (v.get("duct"), v.get("ac_probe"))
                 if (mode != season or not p.get("ac_thermostat") or not p["ac_stop"]
                         or None in readings):
-                    return "Scarto estremo • avvio e regolazione sospesi"
+                    return "Regolazione sospesa • sonde discordanti"
                 temp = min(readings) if season == "heat" else max(readings)
             if temp is None or not -10 < temp < 55:
                 return "Sonda interna assente"
